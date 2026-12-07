@@ -52,6 +52,7 @@ export const ROUTE_PERMISSIONS: Record<string, RoutePermission> = {
   // ── Convênios e parcerias ──────────────────────────────────────────────────
   '/agencies':              { module: 'Cadastros', subMenu: 'Órgãos Concessionários' },
   '/work-plans':            { module: 'Parcerias e Repasses', subMenu: 'Planos de Trabalho' },
+  '/rubrics':               { module: 'Parcerias e Repasses', subMenu: 'Planos de Trabalho' }, // card #803
   '/contract-transfers':    { module: 'Parcerias e Repasses', subMenu: 'Parcerias' },
 
   // ── Compras ────────────────────────────────────────────────────────────────

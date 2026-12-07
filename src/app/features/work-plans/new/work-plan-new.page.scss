@@ -287,7 +287,7 @@ textarea.form-control { resize: vertical; border-radius: 16px; }
 
 .wp-steps-grid { grid-template-columns: 1fr 1fr 1fr 1fr 1fr 28px; }
 .wp-disb-grid  { grid-template-columns: 70px 1fr 1fr 1.4fr 1fr 28px; }
-.wp-app-grid   { grid-template-columns: minmax(150px, 1.3fr) minmax(150px, 1.3fr) repeat(7, minmax(90px, 1fr)) 28px; min-width: 1150px; }
+.wp-app-grid   { grid-template-columns: minmax(150px, 1.3fr) minmax(150px, 1.3fr) minmax(140px, 1.2fr) minmax(80px, .7fr) minmax(170px, 1.4fr) minmax(170px, 1.4fr) repeat(4, minmax(80px, .8fr)) 28px; min-width: 1500px; }
 
 .wp-row-remove {
   border: none;
@@ -396,4 +396,11 @@ textarea.form-control { resize: vertical; border-radius: 16px; }
 }
 .wp-builder--view {
   .wp-add-row, .wp-row-remove, .wp-block__remove, .wp-col-add, .wp-block__handle, .wp-upload { display: none !important; }
+}
+
+.wp-rubric-table {
+  width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px;
+  th, td { padding: 6px 8px; border-bottom: 1px solid var(--border, #e5e7eb); text-align: left; }
+  th { font-size: 12px; color: var(--text-muted, #6b7280); font-weight: 600; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
 }

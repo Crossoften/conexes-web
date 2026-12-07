@@ -56,6 +56,8 @@ export const appRoutes: Routes = [
       // Contratos e parcerias
       { path: 'agencies',           canActivate: [permissionGuard], data: { module: 'Cadastros', subMenu: 'Órgãos Concessionários' },        loadChildren: () => import('./features/agencies/agencies.routes').then(m => m.agenciesRoutes) },
       { path: 'work-plans',         canActivate: [permissionGuard], data: { module: 'Parcerias e Repasses', subMenu: 'Planos de Trabalho' }, loadChildren: () => import('./features/work-plans/work-plans.routes').then(m => m.workPlansRoutes) },
+      // Card #803: cadastro de rubricas (mesma permissão dos Planos de Trabalho, que as usam).
+      { path: 'rubrics',            canActivate: [permissionGuard], data: { module: 'Parcerias e Repasses', subMenu: 'Planos de Trabalho' }, loadComponent: () => import('./features/rubrics/rubrics.page').then(m => m.RubricsPage) },
       { path: 'contract-transfers', canActivate: [permissionGuard], data: { module: 'Parcerias e Repasses', subMenu: 'Parcerias' },          loadChildren: () => import('./features/contract-transfers/contract-transfers.routes').then(m => m.contractTransfersRoutes) },
 
       // Compras

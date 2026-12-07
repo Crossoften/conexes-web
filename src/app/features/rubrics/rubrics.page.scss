@@ -1,0 +1,21 @@
+// Card #803: cadastro de rubricas
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+.page-sub { margin: 4px 0 0; font-size: 13px; color: var(--text-muted, #6b7280); max-width: 720px; }
+.pill { font-size: 12px; padding: 2px 10px; border-radius: 999px; background: #dcfce7; color: #166534; }
+.pill--off { background: #f3f4f6; color: #4b5563; }
+.rb-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, .45); z-index: 1000; display: flex; justify-content: center; align-items: flex-start; padding: 48px 16px; overflow: auto; }
+.rb-modal { width: min(760px, 100%); background: var(--surface, #fff); border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.2); }
+.rb-modal__head { display: flex; justify-content: space-between; align-items: center; padding: 16px 22px; border-bottom: 1px solid var(--border, #e5e7eb); h3 { margin: 0; font-size: 16px; } }
+.rb-modal__body { padding: 16px 22px; }
+.rb-modal__foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--border, #e5e7eb); }
+.rb-close { border: 0; background: none; font-size: 22px; cursor: pointer; color: var(--text-muted, #6b7280); }
+.rb-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; } }
+.rb-wide { grid-column: 1 / -1; }
+.req { color: #dc2626; }
+.rb-accounts { margin-top: 16px; }
+.rb-accounts__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 13px; input { max-width: 260px; } }
+.rb-accounts__list { max-height: 320px; overflow: auto; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; padding: 6px 10px; }
+.rb-acc { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 13px; cursor: pointer; }
+.rb-acc__code { font-variant-numeric: tabular-nums; color: var(--text-muted, #6b7280); min-width: 90px; }
+.rb-muted { font-size: 13px; color: var(--text-muted, #6b7280); }
+@media (max-width: 640px) { .rb-grid { grid-template-columns: 1fr; } .rb-accounts__head { flex-direction: column; align-items: stretch; input { max-width: none; } } }

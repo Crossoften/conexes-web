@@ -157,6 +157,8 @@ export interface ApplicationPlanPayload {
   expenseItem:   string;
   inKindPayment?: boolean;
   expenseType:   string;
+  rubricId?:      number | null;   // Card #803
+  accountPlanId?: number | null;   // Card #803
   unit:          string;
   quantity:      number;
   unitValue:     number;

@@ -11,6 +11,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, AbstractControl
 import { WorkPlansService } from '../work-plans.service';
 import { NotificationService } from '../../../shared/services/notification.service';
 import { UploadService } from '../../../shared/services/upload.service';
+import { Rubric, RubricsService } from '../../rubrics/rubrics.service';
 import { formatBRL } from '../../../shared/utils/format';
 import {
   WorkPlanRef,
@@ -37,7 +38,7 @@ function toNumber(value: unknown): number | undefined {
 interface StepRow { step: string; place: string; period: string; startDate: string; endDate: string; }
 interface AppItemRow {
   id: number | null; linkedGoal: string; linkedStep: string; expenseItem: string; inKindPayment: string;
-  expenseType: string; unit: string; quantity: string; unitValue: string; totalValue: string;
+  expenseType: string; rubricId: string; accountPlanId: string; unit: string; quantity: string; unitValue: string; totalValue: string;
 }
 interface InstallmentRow { installment: string | number; dueDate: string; value: string; linkedGoal: string; receivedDate: string; }
 
@@ -69,6 +70,10 @@ export class WorkPlanNewPage implements OnInit {
   private svc    = inject(WorkPlansService);
   private notify = inject(NotificationService);
   private upload = inject(UploadService);
+  private rubricsSvc = inject(RubricsService);
+
+  /** Card #803: rubricas do cadastro (lista fechada) para o plano de aplicação. */
+  readonly rubrics = signal<Rubric[]>([]);
 
   /** UIDs de blocos Meta com upload de logo em andamento. */
   readonly goalLogoUploading = signal<Set<number>>(new Set());
@@ -118,6 +123,17 @@ export class WorkPlanNewPage implements OnInit {
     this.svc.getPartnershipsLookup().subscribe({
       next: rows => this.partnerships.set(rows),
       error: () => this.partnerships.set([]),
+    });
+    this.rubricsSvc.list().subscribe({
+      next: v => {
+        this.rubrics.set(v);
+        // Plano já carregado antes da lista: casa o texto antigo com a rubrica agora.
+        const f = this.formByType('app-detailed');
+        (f?.get('items') as FormArray | undefined)?.controls.forEach(c => {
+          if (!c.get('rubricId')?.value) c.get('rubricId')?.setValue(this.rubricIdByName(c.get('expenseType')?.value), { emitEvent: false });
+        });
+      },
+      error: () => this.rubrics.set([]),
     });
     this.headerForm.get('partnershipId')!.valueChanges.subscribe(v => this.selectedPartnershipId.set(v ?? ''));
 
@@ -372,7 +388,9 @@ export class WorkPlanNewPage implements OnInit {
       linkedStep:    [''],
       expenseItem:   [''],
       inKindPayment: ['Nao'],
-      expenseType:   [''],
+      expenseType:   [''],      // nome da rubrica (planos antigos guardavam texto livre aqui)
+      rubricId:      [''],
+      accountPlanId: [''],
       unit:          [''],
       quantity:      [''],
       unitValue:     [''],
@@ -391,6 +409,23 @@ export class WorkPlanNewPage implements OnInit {
 
   addStep(uid: number): void        { this.steps(uid).push(this.newStep()); this.touchGoals(); }
   removeStep(uid: number, i: number): void { this.steps(uid).removeAt(i); this.touchGoals(); }
+
+  /** Rubricas ativas + a do item, se inativa (para não sumir do select na edição). */
+  rubricOptions(current: string | null): Rubric[] {
+    return this.rubrics().filter(r => r.status === 'Active' || String(r.id) === String(current ?? ''));
+  }
+
+  /** Contas da rubrica escolhida na linha (seleção dependente). */
+  accountsOf(rubricId: string | null): { id: number; code: string; title: string }[] {
+    return this.rubrics().find(r => String(r.id) === String(rubricId ?? ''))?.accounts ?? [];
+  }
+
+  onRubricChange(row: AbstractControl): void {
+    const r = this.rubrics().find(x => String(x.id) === String(row.get('rubricId')?.value ?? ''));
+    row.get('expenseType')?.setValue(r?.name ?? '');
+    const accs = r?.accounts ?? [];
+    row.get('accountPlanId')?.setValue(accs.length === 1 ? String(accs[0].id) : '');
+  }
 
   /** Total do item = quantidade × valor unitário (calculado, como pede a especificação). */
   recalcItem(row: AbstractControl): void {
@@ -486,6 +521,43 @@ export class WorkPlanNewPage implements OnInit {
   }
   fmt(v: number): string { return formatBRL(v); }
 
+  /**
+   * Card #803 (especificação 7.6): resumo por rubrica — previsto, participação no total e
+   * média mensal (previsto ÷ meses da vigência do instrumento, ou do plano se não houver).
+   */
+  summaryByRubric(): { name: string; total: number; share: number; monthly: number | null }[] {
+    const f = this.formByType('app-detailed');
+    if (!f) return [];
+    const items = (f.get('items') as FormArray).getRawValue() as AppItemRow[];
+    const groups = new Map<string, number>();
+    for (const it of items) {
+      const total = toNumber(it.totalValue) ?? 0;
+      if (!total) continue;
+      const name = this.rubrics().find(r => String(r.id) === String(it.rubricId))?.name || it.expenseType || 'Sem rubrica';
+      groups.set(name, Math.round(((groups.get(name) ?? 0) + total) * 100) / 100);
+    }
+    const sum = [...groups.values()].reduce((a, v) => a + v, 0);
+    const months = this.vigenciaMonths();
+    return [...groups.entries()].map(([name, total]) => ({
+      name, total,
+      share: sum ? Math.round((total / sum) * 1000) / 10 : 0,
+      monthly: months ? Math.round((total / months) * 100) / 100 : null,
+    }));
+  }
+
+  /** Meses da vigência (instrumento vinculado; senão, datas do bloco Dados do Plano). */
+  vigenciaMonths(): number | null {
+    const p = this.selectedPartnership();
+    const plan = this.formByType('plan-data');
+    const start = p?.startDate ?? plan?.get('startDate')?.value;
+    const end = p?.endDate ?? plan?.get('endDate')?.value;
+    if (!start || !end) return null;
+    const a = new Date(String(start).slice(0, 10));
+    const b = new Date(String(end).slice(0, 10));
+    if (isNaN(a.getTime()) || isNaN(b.getTime()) || b < a) return null;
+    return (b.getUTCFullYear() - a.getUTCFullYear()) * 12 + (b.getUTCMonth() - a.getUTCMonth()) + 1;
+  }
+
   // ── Submit ────────────────────────────────────────────────────────────────────
 
   /** Ordem/composição dos blocos + conteúdo dos blocos livres (persistido em `layout`). */
@@ -505,6 +577,13 @@ export class WorkPlanNewPage implements OnInit {
   }
 
   // ── Edição: reconstrução dos blocos a partir da entidade ──────────────────────
+
+  /** Plano antigo (texto livre): casa o texto com o nome de uma rubrica do cadastro. */
+  private rubricIdByName(name: string | null | undefined): string {
+    const n = String(name ?? '').trim().toLowerCase();
+    const r = n ? this.rubrics().find(x => x.name.toLowerCase() === n) : undefined;
+    return r ? String(r.id) : '';
+  }
 
   private str(v: unknown): string { return v == null ? '' : String(v); }
   private dateOnly(s: string | null | undefined): string { return s ? String(s).slice(0, 10) : ''; }
@@ -591,6 +670,8 @@ export class WorkPlanNewPage implements OnInit {
             expenseItem:   this.str(it.expenseItem),
             inKindPayment: it.inKindPayment ? 'Sim' : 'Nao',
             expenseType:   this.str(it.expenseType),
+            rubricId:      it.rubricId != null ? String(it.rubricId) : this.rubricIdByName(it.expenseType),
+            accountPlanId: it.accountPlanId != null ? String(it.accountPlanId) : '',
             unit:          this.str(it.unit),
             quantity:      it.quantity  != null ? String(it.quantity).replace('.', ',') : '',
             unitValue:     it.unitValue != null ? formatBRL(it.unitValue) : '',
@@ -779,6 +860,8 @@ export class WorkPlanNewPage implements OnInit {
               expenseItem:   r.expenseItem,
               inKindPayment: r.inKindPayment === 'Sim',
               expenseType:   r.expenseType,
+              rubricId:      r.rubricId ? Number(r.rubricId) : null,
+              accountPlanId: r.rubricId && r.accountPlanId ? Number(r.accountPlanId) : null,
               unit:          r.unit,
               quantity:      toNumber(r.quantity) ?? 0,
               unitValue:     toNumber(r.unitValue) ?? 0,

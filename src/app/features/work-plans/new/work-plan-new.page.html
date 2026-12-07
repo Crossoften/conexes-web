@@ -254,7 +254,7 @@
               @case ('app-detailed') {
                 <label class="wp-table-label">Itens de despesa</label>
                 <div class="wp-table wp-table--scroll" formArrayName="items">
-                  <div class="wp-table__head wp-app-grid"><span>Meta Vinc.</span><span>Etapa Vinc.</span><span>Item de Despesa</span><span>Pgto Espécie</span><span>Tipo de Despesa</span><span>Unidade</span><span>Qtd</span><span>Vlr Unitário</span><span>Vlr Total</span><span></span></div>
+                  <div class="wp-table__head wp-app-grid"><span>Meta Vinc.</span><span>Etapa Vinc.</span><span>Item de Despesa</span><span>Pgto Espécie</span><span>Rubrica</span><span>Conta contábil</span><span>Unidade</span><span>Qtd</span><span>Vlr Unitário</span><span>Vlr Total</span><span></span></div>
                   @for (row of appItems(block.uid).controls; track $index) {
                     <div class="wp-table__row wp-app-grid" [formGroupName]="$index">
                       <div class="select-wrap"><select class="form-control" formControlName="linkedGoal" title="Meta do próprio plano">
@@ -267,7 +267,14 @@
                       </select></div>
                       <input type="text" class="form-control" formControlName="expenseItem">
                       <div class="select-wrap"><select class="form-control" formControlName="inKindPayment"><option value="Nao">Não</option><option value="Sim">Sim</option></select></div>
-                      <input type="text" class="form-control" formControlName="expenseType">
+                      <div class="select-wrap"><select class="form-control" formControlName="rubricId" (change)="onRubricChange(row)" [title]="row.get('rubricId')?.value ? '' : (row.get('expenseType')?.value ? 'Antes: ' + row.get('expenseType')?.value : 'Escolha a rubrica')">
+                        <option value="">{{ !row.get('rubricId')?.value && row.get('expenseType')?.value ? 'Antes: ' + row.get('expenseType')?.value : '—' }}</option>
+                        @for (r of rubricOptions(row.get('rubricId')?.value); track r.id) { <option [value]="r.id">{{ r.name }}</option> }
+                      </select></div>
+                      <div class="select-wrap"><select class="form-control" formControlName="accountPlanId" title="Contas da rubrica escolhida">
+                        <option value="">—</option>
+                        @for (a of accountsOf(row.get('rubricId')?.value); track a.id) { <option [value]="a.id">{{ a.code }} — {{ a.title }}</option> }
+                      </select></div>
                       <input type="text" class="form-control" formControlName="unit">
                       <input type="text" class="form-control" formControlName="quantity" (blur)="recalcItem(row)">
                       <input type="text" class="form-control" formControlName="unitValue" (blur)="recalcItem(row)">
@@ -307,7 +314,17 @@
                   <div class="wp-summary__item"><span>Total de despesas (itens)</span><strong>{{ fmt(summaryItemsTotal()) }}</strong></div>
                   <div class="wp-summary__item"><span>Total Geral</span><strong>{{ fmt(summaryGlobal()) }}</strong></div>
                 </div>
-                <p class="wp-hint">Valores calculados a partir de "Dados do Plano de Trabalho" e "Plano de Aplicação Detalhado".</p>
+                @if (summaryByRubric().length) {
+                  <table class="wp-rubric-table">
+                    <thead><tr><th>Rubrica</th><th class="num">Previsto</th><th class="num">% do total</th><th class="num">Média mensal{{ vigenciaMonths() ? ' (' + vigenciaMonths() + ' meses)' : '' }}</th></tr></thead>
+                    <tbody>
+                      @for (g of summaryByRubric(); track g.name) {
+                        <tr><td>{{ g.name }}</td><td class="num">{{ fmt(g.total) }}</td><td class="num">{{ g.share.toFixed(1).replace('.', ',') }}%</td><td class="num">{{ g.monthly != null ? fmt(g.monthly) : '—' }}</td></tr>
+                      }
+                    </tbody>
+                  </table>
+                }
+                <p class="wp-hint">Valores calculados a partir de "Dados do Plano de Trabalho" e "Plano de Aplicação Detalhado", agrupados por rubrica.</p>
               }
 
               @case ('team') {

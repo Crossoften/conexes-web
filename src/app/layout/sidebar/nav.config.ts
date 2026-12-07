@@ -53,6 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
       { label: 'Cadastrar órgãos',       route: '/agencies' },
       // Card #803: liberado (estava "Em breve" com as telas prontas; só se chegava pelo atalho do Início).
       { label: 'Plano de trabalho',      route: '/work-plans' },
+      { label: 'Rubricas',               route: '/rubrics' },
       { label: 'Repasses e informações', route: '/contract-transfers' },
     ],
   },
