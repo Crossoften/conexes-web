@@ -249,3 +249,31 @@
   .xp { grid-template-columns: 1fr; }
   .xp__facts, .xm__form { grid-template-columns: 1fr 1fr; }
 }
+
+// Card #803: botão do modal de instrumento
+.btn-solid {
+  padding: 9px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #f97316;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  &:hover:not(:disabled) { background: #ea6a0c; }
+  &:disabled { opacity: .6; cursor: not-allowed; }
+}
+
+.btn-outline {
+  padding: 9px 16px;
+  border: 1px solid var(--surface-border, #e5e7eb);
+  border-radius: 8px;
+  background: var(--surface-primary, #fff);
+  color: var(--text-secondary, #374151);
+  font-size: 13px;
+  cursor: pointer;
+  &:hover:not(:disabled) { border-color: #cbd5e1; }
+  &:disabled { opacity: .5; cursor: not-allowed; }
+}
+
+.btn-pill { border-radius: 999px; }

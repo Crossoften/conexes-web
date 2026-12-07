@@ -315,14 +315,14 @@
                   <div class="wp-summary__item"><span>Total Geral</span><strong>{{ fmt(summaryGlobal()) }}</strong></div>
                 </div>
                 @if (summaryByRubric().length) {
-                  <table class="wp-rubric-table">
+                  <div class="wp-rubric-wrap"><table class="wp-rubric-table">
                     <thead><tr><th>Rubrica</th><th class="num">Previsto</th><th class="num">% do total</th><th class="num">Média mensal{{ vigenciaMonths() ? ' (' + vigenciaMonths() + ' meses)' : '' }}</th></tr></thead>
                     <tbody>
                       @for (g of summaryByRubric(); track g.name) {
                         <tr><td>{{ g.name }}</td><td class="num">{{ fmt(g.total) }}</td><td class="num">{{ g.share.toFixed(1).replace('.', ',') }}%</td><td class="num">{{ g.monthly != null ? fmt(g.monthly) : '—' }}</td></tr>
                       }
                     </tbody>
-                  </table>
+                  </table></div>
                 }
                 <p class="wp-hint">Valores calculados a partir de "Dados do Plano de Trabalho" e "Plano de Aplicação Detalhado", agrupados por rubrica.</p>
               }

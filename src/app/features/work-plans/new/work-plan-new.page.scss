@@ -395,6 +395,8 @@ textarea.form-control { resize: vertical; border-radius: 16px; }
   color: var(--primary, #6d28d9);
 }
 .wp-builder--view {
+  // sem a paleta, o canvas ocupa a largura toda (antes ficava na coluna de 280px)
+  .wp-builder__body { grid-template-columns: 1fr; }
   .wp-add-row, .wp-row-remove, .wp-block__remove, .wp-col-add, .wp-block__handle, .wp-upload { display: none !important; }
 }
 
@@ -404,3 +406,5 @@ textarea.form-control { resize: vertical; border-radius: 16px; }
   th { font-size: 12px; color: var(--text-muted, #6b7280); font-weight: 600; }
   .num { text-align: right; font-variant-numeric: tabular-nums; }
 }
+
+.wp-rubric-wrap { overflow-x: auto; }
