@@ -137,6 +137,15 @@ export class ContractTransfersListPage implements OnInit {
     });
   }
 
+  /** Card #803: a competência é gravada pelo nome do mês em inglês ("January"). */
+  monthPt(m: string | null | undefined): string {
+    const map: Record<string, string> = {
+      January: 'Janeiro', February: 'Fevereiro', March: 'Março', April: 'Abril', May: 'Maio', June: 'Junho',
+      July: 'Julho', August: 'Agosto', September: 'Setembro', October: 'Outubro', November: 'Novembro', December: 'Dezembro',
+    };
+    return m ? (map[m] ?? m) : '—';
+  }
+
   finStatus(code: string): string {
     const map: Record<string, string> = {
       Open: 'Em aberto', PartiallyPaid: 'Parcial', Paid: 'Liquidado', Cancelled: 'Cancelado', Reconciled: 'Conciliado',

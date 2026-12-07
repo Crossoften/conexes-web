@@ -64,7 +64,7 @@
             <tr>
               <td><span class="tag" [class.tag--ap]="r.kind === 'AP'" [class.tag--ar]="r.kind === 'AR'">{{ r.kindLabel }}</span></td>
               <td>{{ r.party }}</td>
-              <td>{{ r.date ? (r.date | date:'dd/MM/yyyy') : '—' }}</td>
+              <td>{{ r.date ? (r.date | date:'dd/MM/yyyy':'UTC') : '—' }}</td>
               <td>{{ statusLabel(r.status) }}</td>
               <td class="ta-right">{{ money(r.value) }}</td>
             </tr>

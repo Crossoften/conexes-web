@@ -245,11 +245,11 @@
 
           @if (m.kind === 'instrument') {
             <div class="xm__form">
-              <label>Tipo<span class="req">*</span>
+              <label>Tipo *
                 <select class="input" [(ngModel)]="instrumentForm.type">
                   <option>Aditamento</option><option>Apostilamento</option><option>Termo aditivo de prazo</option><option>Termo aditivo de valor</option><option>Outro</option>
                 </select></label>
-              <label>Data<span class="req">*</span><input class="input" type="date" [(ngModel)]="instrumentForm.date"></label>
+              <label>Data *<input class="input" type="date" [(ngModel)]="instrumentForm.date"></label>
               <label>Novo valor do termo<input class="input" type="text" placeholder="R$ 0,00" [(ngModel)]="instrumentForm.newValue"></label>
               <label>Nova data de término<input class="input" type="date" [(ngModel)]="instrumentForm.newEndDate"></label>
               <label class="xm__wide">Objeto / descrição<textarea class="input" rows="2" [(ngModel)]="instrumentForm.object"></textarea></label>
@@ -272,7 +272,7 @@
               <thead><tr><th>Competência</th><th>Previsto para</th><th class="num">Valor</th><th>Recebido em</th><th>Situação</th></tr></thead>
               <tbody>
                 @for (r of receivables(); track r.id) {
-                  <tr><td>{{ r.competency || '—' }}</td><td>{{ dateBR(r.expectedDate) }}</td><td class="num">{{ brl(r.value) }}</td>
+                  <tr><td>{{ monthPt(r.competency) }}</td><td>{{ dateBR(r.expectedDate) }}</td><td class="num">{{ brl(r.value) }}</td>
                     <td>{{ dateBR(r.receivedDate) }}</td><td>{{ r.status }}</td></tr>
                 } @empty { <tr><td colspan="5" class="xp-muted">Sem parcelas no cronograma de repasses.</td></tr> }
               </tbody>

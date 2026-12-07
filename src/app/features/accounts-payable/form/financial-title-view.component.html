@@ -44,7 +44,6 @@
             <div class="tv__f"><span>Situação</span><strong><span class="tv__badge">{{ status(t.status) }}</span></strong></div>
             <div class="tv__f"><span>Tipo de lançamento</span><strong>{{ t.entryKind || '—' }}</strong></div>
             @if (pagar) { <div class="tv__f"><span>Remessa</span><strong>{{ remessa(t.remittanceStatus) }}</strong></div> }
-            <div class="tv__f"><span>Termo / parceria</span><strong>{{ termo(t.partnershipId) }}</strong></div>
           </div>
           @if (pagar) {
             <div class="tv__chat"><app-process-chat processType="account_payable" [processId]="id" /></div>
@@ -66,6 +65,8 @@
             <div class="tv__f"><span>Competência</span><strong>{{ dt(t.competencyDate) }}</strong></div>
             @if (pagar) { <div class="tv__f"><span>Pedido de compra (Cód. Compras)</span><strong>{{ t.orderCode || (t.orderId ? '#' + t.orderId : '—') }}</strong></div> }
             <div class="tv__f"><span>Contrato</span><strong>{{ contratoNome(t.contractId) }}</strong></div>
+            <!-- Card #803: o termo também na visualização (antes só no modo edição). -->
+            <div class="tv__f"><span>Termo / parceria</span><strong>{{ termo(t.partnershipId) }}</strong></div>
             <div class="tv__f"><span>Valor do contrato</span><strong>{{ contrato(t.contractId) ? brl(contrato(t.contractId).value) : '—' }}</strong></div>
             <div class="tv__f"><span>Saldo do contrato</span><strong>{{ contrato(t.contractId) ? brl(contrato(t.contractId).balanceValue) : '—' }}</strong></div>
             <div class="tv__f"><span>Vigência</span><strong>{{ contrato(t.contractId) ? dt(contrato(t.contractId).startDate) + ' a ' + dt(contrato(t.contractId).endDate) : '—' }}</strong></div>
