@@ -25,6 +25,7 @@ export interface AgencyStaff {
 
 export interface Agency {
   id:            number;
+  _count?:       { partnerships: number };   // Card #803: instrumentos vinculados
   cnpj:          string;
   legalName:     string;
   tradeName:     string;

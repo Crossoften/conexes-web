@@ -48,7 +48,13 @@ export class AccountabilityService {
     return this.http.get<any>(`${environment.apiUrl}/v1/partnerships?take=500`).pipe(
       map(res => {
         const rows: any[] = Array.isArray(res) ? res : res?.data ?? [];
-        return rows.map(r => ({ id: Number(r.id), title: String(r.title ?? `Parceria #${r.id}`) }));
+        // Card #803: a lista de parcerias devolve o nome em `contractName` (não em `title`);
+        // antes a opção caía no "Parceria #N".
+        return rows.map(r => {
+          const name = r.contractName ?? r.title;
+          const code = r.contractCode ?? r.termNumber;
+          return { id: Number(r.id), title: name ? (code ? `${code} — ${name}` : String(name)) : `Parceria #${r.id}` };
+        });
       }),
     );
   }

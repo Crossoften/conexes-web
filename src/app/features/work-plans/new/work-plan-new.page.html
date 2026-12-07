@@ -1,4 +1,4 @@
-<div class="wp-builder">
+<div class="wp-builder" [class.wp-builder--view]="viewMode()">
 
   <div class="wp-builder__topbar">
     <div class="wp-builder__breadcrumb">
@@ -6,17 +6,23 @@
       <span class="crumb crumb--active">/ Plano de Trabalho</span>
     </div>
     <div class="wp-builder__actions">
-      <button type="button" class="btn-outline btn-pill" disabled title="Em breve">Pré-visualizar</button>
-      <button type="button" class="btn-outline btn-pill" [disabled]="!planId()" (click)="exportPdf()">Exportar PDF</button>
-      <button type="button" class="btn-solid" [disabled]="loading()" (click)="save()">Salvar</button>
+      @if (viewMode()) {
+        <a class="btn-outline btn-pill" routerLink="/work-plans">Voltar</a>
+        <button type="button" class="btn-outline btn-pill" [disabled]="!planId()" (click)="exportPdf()">Exportar PDF</button>
+        <a class="btn-solid" [routerLink]="['/work-plans', planId(), 'edit']">Editar</a>
+      } @else {
+        <button type="button" class="btn-outline btn-pill" [disabled]="!planId()" (click)="exportPdf()">Exportar PDF</button>
+        <button type="button" class="btn-solid" [disabled]="loading()" (click)="save()">Salvar</button>
+      }
     </div>
   </div>
 
-  <h1 class="wp-builder__title">{{ planId() ? 'Editar plano de trabalho' : 'Novo plano de trabalho' }}</h1>
+  <h1 class="wp-builder__title">{{ viewMode() ? 'Visualizar plano de trabalho' : planId() ? 'Editar plano de trabalho' : 'Novo plano de trabalho' }}</h1>
 
   <div class="wp-builder__body">
 
     <!-- ── Paleta / índice ─────────────────────────────────────────────────── -->
+    @if (!viewMode()) {
     <aside class="wp-palette">
       @for (group of groups; track group.label) {
         <div class="wp-palette__group">
@@ -37,6 +43,7 @@
         </div>
       }
     </aside>
+    }
 
     <!-- ── Canvas ──────────────────────────────────────────────────────────── -->
     <section class="wp-canvas">
@@ -65,6 +72,23 @@
             <input type="text" class="form-control" placeholder="Digite aqui..." formControlName="instrumentType">
           </div>
         </div>
+        <div class="form-group">
+          <label>Instrumento (termo / parceria)</label>
+          <div class="select-wrap">
+            <select class="form-control" formControlName="partnershipId">
+              <option value="">Sem instrumento vinculado</option>
+              @for (p of partnerships(); track p.id) { <option [value]="p.id">{{ partnershipLabel(p) }}</option> }
+            </select>
+            <svg class="select-chevron" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </div>
+        </div>
+        @if (selectedPartnership(); as p) {
+          <div class="wp-instrument">
+            <div><span>Concedente</span><strong>{{ p.grantor || '—' }}</strong></div>
+            <div><span>Vigência</span><strong>{{ dateBR(p.startDate) }} a {{ dateBR(p.endDate) }}</strong></div>
+            <div class="wp-instrument__wide"><span>Objeto (do instrumento)</span><strong>{{ p.object || '—' }}</strong></div>
+          </div>
+        }
       </div>
 
       @if (blocks().length === 0) {
@@ -95,7 +119,7 @@
               }
 
               @case ('celebrante') {
-                <p class="wp-note">O sistema pode trazer dados pré-preenchidos conforme o cadastro da entidade.</p>
+                <p class="wp-note">Os dados vêm preenchidos com o cadastro da organização (Minha Organização) e podem ser ajustados.</p>
                 <div class="wp-row-2">
                   <div class="form-group"><label>Nome<span class="req">*</span></label><input type="text" class="form-control" formControlName="name"></div>
                   <div class="form-group"><label>CNPJ<span class="req">*</span></label><input type="text" class="form-control" formControlName="cnpj"></div>
@@ -185,7 +209,8 @@
               }
 
               @case ('goals') {
-                <div class="form-group"><label>Resultado esperado</label><textarea class="form-control" rows="2" placeholder="Digite aqui..." formControlName="expectedResult"></textarea></div>
+                <p class="wp-goal-tag">Meta {{ goalNumber(block.uid) }}</p>
+                <div class="form-group"><label>Resultado esperado</label><textarea class="form-control" rows="2" placeholder="Digite aqui..." formControlName="expectedResult" (blur)="touchGoals()"></textarea></div>
                 <div class="wp-row-3">
                   <div class="form-group"><label>Indicador</label><input type="text" class="form-control" formControlName="indicator"></div>
                   <div class="form-group"><label>Meios de Verificação</label><input type="text" class="form-control" formControlName="verificationMeans"></div>
@@ -214,7 +239,7 @@
                   <div class="wp-table__head wp-steps-grid"><span>Etapa</span><span>Local</span><span>Período</span><span>Data de Início</span><span>Data de Término</span><span></span></div>
                   @for (row of steps(block.uid).controls; track $index) {
                     <div class="wp-table__row wp-steps-grid" [formGroupName]="$index">
-                      <input type="text" class="form-control" formControlName="step">
+                      <input type="text" class="form-control" formControlName="step" (blur)="touchGoals()">
                       <input type="text" class="form-control" formControlName="place">
                       <input type="text" class="form-control" formControlName="period">
                       <input type="date" class="form-control" formControlName="startDate">
@@ -232,15 +257,21 @@
                   <div class="wp-table__head wp-app-grid"><span>Meta Vinc.</span><span>Etapa Vinc.</span><span>Item de Despesa</span><span>Pgto Espécie</span><span>Tipo de Despesa</span><span>Unidade</span><span>Qtd</span><span>Vlr Unitário</span><span>Vlr Total</span><span></span></div>
                   @for (row of appItems(block.uid).controls; track $index) {
                     <div class="wp-table__row wp-app-grid" [formGroupName]="$index">
-                      <input type="text" class="form-control" formControlName="linkedGoal">
-                      <input type="text" class="form-control" formControlName="linkedStep">
+                      <div class="select-wrap"><select class="form-control" formControlName="linkedGoal" title="Meta do próprio plano">
+                        <option value="">—</option>
+                        @for (g of goalOptions(); track g.index) { <option [value]="g.index">{{ g.label }}</option> }
+                      </select></div>
+                      <div class="select-wrap"><select class="form-control" formControlName="linkedStep" title="Etapa da meta escolhida">
+                        <option value="">—</option>
+                        @for (st of stepsOf(row.get('linkedGoal')?.value); track st.index) { <option [value]="st.index">{{ st.label }}</option> }
+                      </select></div>
                       <input type="text" class="form-control" formControlName="expenseItem">
                       <div class="select-wrap"><select class="form-control" formControlName="inKindPayment"><option value="Nao">Não</option><option value="Sim">Sim</option></select></div>
                       <input type="text" class="form-control" formControlName="expenseType">
                       <input type="text" class="form-control" formControlName="unit">
-                      <input type="text" class="form-control" formControlName="quantity">
-                      <input type="text" class="form-control" formControlName="unitValue">
-                      <input type="text" class="form-control" formControlName="totalValue">
+                      <input type="text" class="form-control" formControlName="quantity" (blur)="recalcItem(row)">
+                      <input type="text" class="form-control" formControlName="unitValue" (blur)="recalcItem(row)">
+                      <input type="text" class="form-control" formControlName="totalValue" readonly title="Quantidade × valor unitário">
                       <button type="button" class="wp-row-remove" (click)="removeAppItem(block.uid, $index)" [disabled]="appItems(block.uid).length === 1" aria-label="Remover">×</button>
                     </div>
                   }
@@ -251,13 +282,17 @@
               @case ('disbursement') {
                 <label class="wp-table-label">Parcelas</label>
                 <div class="wp-table" formArrayName="installments">
-                  <div class="wp-table__head wp-disb-grid"><span>Parcela</span><span>Data</span><span>Valor</span><span>Meta Vinculada</span><span></span></div>
+                  <div class="wp-table__head wp-disb-grid"><span>Parcela</span><span>Data prevista</span><span>Valor</span><span>Meta Vinculada</span><span>Recebido em</span><span></span></div>
                   @for (row of installments(block.uid).controls; track $index) {
                     <div class="wp-table__row wp-disb-grid" [formGroupName]="$index">
                       <input type="text" class="form-control" formControlName="installment" readonly>
                       <input type="date" class="form-control" formControlName="dueDate">
                       <input type="text" class="form-control" placeholder="R$ 0,00" formControlName="value">
-                      <input type="text" class="form-control" formControlName="linkedGoal">
+                      <div class="select-wrap"><select class="form-control" formControlName="linkedGoal">
+                        <option value="">—</option>
+                        @for (g of goalOptions(); track g.index) { <option [value]="g.index">{{ g.label }}</option> }
+                      </select></div>
+                      <input type="date" class="form-control" formControlName="receivedDate" title="Data de crédito do repasse">
                       <button type="button" class="wp-row-remove" (click)="removeInstallment(block.uid, $index)" [disabled]="installments(block.uid).length === 1" aria-label="Remover">×</button>
                     </div>
                   }

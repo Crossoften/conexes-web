@@ -101,6 +101,8 @@ export class PurchasingDashboardPage {
     const entries: { status: PurchaseRequestStatus; count: number }[] = [
       { status: 'Draft',             count: dist.draft ?? 0 },
       { status: 'AwaitingApproval',  count: dist.awaitingApproval ?? 0 },
+      // Card #803: requisições devolvidas ao requisitante não apareciam na distribuição.
+      { status: 'AwaitingAdjustment', count: dist.awaitingAdjustment ?? 0 },
       { status: 'Quotation',         count: dist.quotation ?? 0 },
       { status: 'QuotationApproval', count: dist.quotationApproval ?? 0 },
       { status: 'Order',             count: dist.order ?? 0 },

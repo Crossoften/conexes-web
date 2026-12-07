@@ -81,7 +81,8 @@ export class ContractTransfersStore {
     this.svc.getAll({
       title:  search || undefined,
       status: status || undefined,
-      skip:   (page - 1) * pageSize,
+      // Card #803: o servidor lê `skip` como número da página (não deslocamento).
+      skip:   page,
       take:   pageSize,
     }).subscribe({
       next: pageRes => this.state.update(s => ({
@@ -186,7 +187,9 @@ export class ContractTransfersStore {
   }
 
   exportExcel(): void {
-    this.svc.exportExcel().subscribe({
+    // Card #803: a planilha leva a busca e o status da tela.
+    const { search, status } = this.state().filters;
+    this.svc.exportExcel({ title: search || undefined, status: status || undefined }).subscribe({
       next: blob => {
         const url  = URL.createObjectURL(blob);
         const link = document.createElement('a');

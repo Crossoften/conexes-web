@@ -41,6 +41,8 @@ export class PurchasingReportsPage implements OnInit {
     return [
       { label: 'Rascunho',            value: d.draft },
       { label: 'Aguardando aprovação', value: d.awaitingApproval },
+      // Card #803: "Aguardando ajustes" não entrava na distribuição por etapa.
+      { label: 'Aguardando ajustes',   value: d.awaitingAdjustment ?? 0 },
       { label: 'Cotação',             value: d.quotation },
       { label: 'Aprovação de cotação', value: d.quotationApproval },
       { label: 'Pedido',              value: d.order },

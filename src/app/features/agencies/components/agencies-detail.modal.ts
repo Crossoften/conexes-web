@@ -100,13 +100,22 @@ export class AgencyDetailModalComponent implements OnChanges, OnInit {
     this.mode = this.initialMode;
   }
 
+  /** Card #803: Emancipação no detalhe em dd/mm/aaaa (antes saía a data crua do sistema). */
+  dateBR(value?: string | null): string {
+    if (!value) return '—';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '—';
+    return `${String(d.getUTCDate()).padStart(2, '0')}/${String(d.getUTCMonth() + 1).padStart(2, '0')}/${d.getUTCFullYear()}`;
+  }
+
   ngOnChanges(): void {
     if (this.agency) {
       this.form.patchValue({
         cnpj:          this.agency.cnpj          ?? '',
         legalName:     this.agency.legalName      ?? '',
         tradeName:     this.agency.tradeName      ?? '',
-        emancipation:  this.agency.emancipation   ?? '',
+        // Card #803: o calendário só aceita aaaa-mm-dd; a data gravada (com hora) deixava o campo vazio.
+        emancipation:  this.toDateInput(this.agency.emancipation ?? undefined),
         zipCode:       this.agency.zipCode        ?? '',
         address:       this.agency.address        ?? '',
         number:        this.agency.number         ?? '',
@@ -257,18 +266,21 @@ export class AgencyDetailModalComponent implements OnChanges, OnInit {
       } as AgencyStaff;
     });
 
+    // Card #803: campo opcional apagado vai como null — antes não era enviado e o valor
+    // antigo continuava gravado (ex.: apagar o Complemento não limpava nada).
+    const opt = (x: unknown) => (x ? x : null) as any;
     const payload: AgencyUpdatePayload = {
       cnpj:          onlyDigits(raw.cnpj)  || undefined,
       legalName:     raw.legalName     || undefined,
-      tradeName:     raw.tradeName     || undefined,
-      emancipation:  raw.emancipation  || undefined,
-      zipCode:       onlyDigits(raw.zipCode) || undefined,
-      address:       raw.address       || undefined,
-      number:        raw.number        || undefined,
-      complement:    raw.complement    || undefined,
-      managingOrgan:   raw.managingOrgan || undefined,
-      phone:           onlyDigits(raw.phone) || undefined,
-      email:           raw.email         || undefined,
+      tradeName:     opt(raw.tradeName),
+      emancipation:  raw.emancipation ? new Date(raw.emancipation + 'T00:00:00Z').toISOString() : null,
+      zipCode:       opt(onlyDigits(raw.zipCode)),
+      address:       opt(raw.address),
+      number:        opt(raw.number),
+      complement:    opt(raw.complement),
+      managingOrgan:   opt(raw.managingOrgan),
+      phone:           opt(onlyDigits(raw.phone)),
+      email:           opt(raw.email),
       status:          (raw.status as any) || undefined,
       logo:            this.logoUrl()    || undefined,
       staff,

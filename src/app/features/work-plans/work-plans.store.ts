@@ -80,8 +80,16 @@ export class WorkPlansStore {
 
   // ── Load ──────────────────────────────────────────────────────────────────
 
+  private dashSearch = { proposals: '', plans: '' };
+
+  /** Card #803: o "Buscar" dos quadros do Dashboard filtra pelo título. */
+  setDashboardSearch(box: 'proposals' | 'plans', value: string): void {
+    this.dashSearch = { ...this.dashSearch, [box]: value };
+    this.loadDashboard();
+  }
+
   loadDashboard(): void {
-    this.svc.getDashboard().subscribe({
+    this.svc.getDashboard(this.dashSearch).subscribe({
       next: dashboard => this.state.update(s => ({ ...s, dashboard })),
       error: err => {
         const raw = err?.error?.message ?? 'Erro ao carregar o dashboard.';
@@ -97,10 +105,12 @@ export class WorkPlansStore {
 
     this.state.update(s => ({ ...s, loading: true, error: null }));
 
+    // Card #803: o servidor lê `skip` como NÚMERO DA PÁGINA (como em Contas a pagar);
+    // mandar o deslocamento fazia a página 2 trazer os registros 91–100 (ou vir vazia).
     this.svc.getAll({
       title:  search || undefined,
       status: effectiveStatus,
-      skip:   (page - 1) * pageSize,
+      skip:   page,
       take:   pageSize,
     }).subscribe({
       next: pageRes => this.state.update(s => ({
@@ -216,7 +226,10 @@ export class WorkPlansStore {
   }
 
   exportExcel(): void {
-    this.svc.exportExcel().subscribe({
+    // Card #803: a planilha leva a busca e o status da tela.
+    const { search, status } = this.state().filters;
+    const effectiveStatus = this.state().activeTab === 'active-plans' ? 'Active' : (status || undefined);
+    this.svc.exportExcel({ title: search || undefined, status: effectiveStatus }).subscribe({
       next: blob => {
         const url  = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -242,8 +255,9 @@ export class WorkPlansStore {
       startDate:     formatDateBR(p.startDate),
       transferValue: p.repassValue != null ? formatBRL(p.repassValue) : '—',
       team:          this.teamCount(p.teamWorkContent),
-      // "Valor recebido" não existe no plano (sem campo no back) — pendência B-PT-01.
-      receivedValue: '—',
+      // Card #803: o servidor já calcula o recebido (parcelas marcadas como recebidas).
+      receivedValue: p.receivedValue != null ? formatBRL(p.receivedValue) : '—',
+      instrument:    p.partnership ? [p.partnership.termNumber, p.partnership.title].filter(Boolean).join(' — ') : '—',
       type:          p.instrumentType ?? '—',
       status:        p.status ?? '',
     };

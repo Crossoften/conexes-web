@@ -5,7 +5,7 @@
 // removíveis e reordenáveis (drag nativo). Batch 4a: blocos institucionais + dados
 // do plano. Metas/Financeiro/Monitoramento/Blocos Livres + Preview/PDF nos próximos.
 
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, computed } from '@angular/core';
 import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, AbstractControl, Validators } from '@angular/forms';
 import { WorkPlansService } from '../work-plans.service';
@@ -14,6 +14,7 @@ import { UploadService } from '../../../shared/services/upload.service';
 import { formatBRL } from '../../../shared/utils/format';
 import {
   WorkPlanRef,
+  WorkPlanPartnershipRef,
   WorkPlanGoalPayload,
   WorkPlanDetail,
   CreateWorkPlanPayload,
@@ -35,10 +36,13 @@ function toNumber(value: unknown): number | undefined {
 
 interface StepRow { step: string; place: string; period: string; startDate: string; endDate: string; }
 interface AppItemRow {
-  linkedGoal: string; linkedStep: string; expenseItem: string; inKindPayment: string;
+  id: number | null; linkedGoal: string; linkedStep: string; expenseItem: string; inKindPayment: string;
   expenseType: string; unit: string; quantity: string; unitValue: string; totalValue: string;
 }
-interface InstallmentRow { installment: string | number; dueDate: string; value: string; linkedGoal: string; }
+interface InstallmentRow { installment: string | number; dueDate: string; value: string; linkedGoal: string; receivedDate: string; }
+
+/** Card #803: opção de meta (pela posição no plano) para os selects de vínculo. */
+interface GoalOption { index: number; label: string; steps: { index: number; label: string }[]; }
 interface MemberRow { name: string; role: string; miniCv: string; }
 interface ActionRow { goalOrAction: string; requiredInfo: string; collectionProcedure: string; collectionDate: string; responsible: string; }
 
@@ -71,8 +75,17 @@ export class WorkPlanNewPage implements OnInit {
 
   readonly groups   = BLOCK_GROUPS;
   readonly grantors = signal<WorkPlanRef[]>([]);
+  readonly partnerships = signal<WorkPlanPartnershipRef[]>([]);
   readonly loading  = signal(false);
   readonly planId   = signal<number | null>(null);
+  /** Card #803: "Visualizar" abre o plano só para leitura (antes levava a uma página inexistente). */
+  readonly viewMode = signal(false);
+  /** Status atual do plano (só leitura aqui; muda pelo menu da lista). */
+  readonly currentStatus = signal<string | null>(null);
+  /** Dados da organização (Minha Organização) para pré-preencher a OSC celebrante. */
+  private organization: Record<string, unknown> | null = null;
+  /** Revisão das metas — força o recálculo das opções de vínculo quando metas/etapas mudam. */
+  private readonly goalsRev = signal(0);
 
   /** Blocos ativos no canvas (ordem). */
   readonly blocks = signal<BlockInstance[]>([]);
@@ -87,6 +100,14 @@ export class WorkPlanNewPage implements OnInit {
     title:          ['', Validators.required],
     grantorId:      ['', Validators.required],
     instrumentType: [''],
+    partnershipId:  [''],
+  });
+
+  /** Instrumento escolhido no cabeçalho (objeto e vigência vêm dele, só para consulta). */
+  readonly selectedPartnershipId = signal<string>('');
+  readonly selectedPartnership = computed(() => {
+    const id = Number(this.selectedPartnershipId());
+    return id ? this.partnerships().find(p => p.id === id) ?? null : null;
   });
 
   ngOnInit(): void {
@@ -94,17 +115,76 @@ export class WorkPlanNewPage implements OnInit {
       next: rows => this.grantors.set(rows),
       error: () => this.notify.error('Erro ao carregar órgãos concessores.'),
     });
+    this.svc.getPartnershipsLookup().subscribe({
+      next: rows => this.partnerships.set(rows),
+      error: () => this.partnerships.set([]),
+    });
+    this.headerForm.get('partnershipId')!.valueChanges.subscribe(v => this.selectedPartnershipId.set(v ?? ''));
+
+    this.viewMode.set(this.route.snapshot.url.some(seg => seg.path === 'view'));
 
     const idParam = this.route.snapshot.paramMap.get('id');
     if (idParam) {
       const id = Number(idParam);
       this.planId.set(id);
       this.svc.getById(id).subscribe({
-        next: detail => this.hydrate(detail),
+        next: detail => {
+          this.hydrate(detail);
+          if (this.viewMode()) this.lockAll();
+        },
         error: () => this.notify.error('Erro ao carregar o plano de trabalho.'),
       });
+    } else {
+      // Card #803: o bloco da OSC celebrante passa a vir preenchido com o cadastro da organização.
+      this.svc.getOrganization().subscribe({ next: org => (this.organization = org), error: () => {} });
+      const preset = this.route.snapshot.queryParamMap.get('partnershipId');
+      if (preset) this.headerForm.patchValue({ partnershipId: preset });
     }
   }
+
+  /** Modo Visualizar: tudo desabilitado. */
+  private lockAll(): void {
+    this.headerForm.disable({ emitEvent: false });
+    this.forms.forEach(f => f.disable({ emitEvent: false }));
+  }
+
+  partnershipLabel(p: WorkPlanPartnershipRef): string {
+    return [p.code, p.title].filter(Boolean).join(' — ');
+  }
+
+  dateBR(s: string | null | undefined): string {
+    if (!s) return '—';
+    const [y, m, d] = String(s).slice(0, 10).split('-');
+    return d && m && y ? `${d}/${m}/${y}` : '—';
+  }
+
+  // ── Card #803: metas e etapas para os selects de vínculo ──────────────────────
+
+  /** Metas do plano na ordem do canvas: "Meta 1 — resultado esperado". */
+  readonly goalOptions = computed<GoalOption[]>(() => {
+    this.goalsRev();
+    return this.blocks()
+      .filter(b => b.type === 'goals')
+      .map((b, i) => {
+        const f = this.forms.get(b.uid)!;
+        const text = String(f.get('expectedResult')?.value ?? '').trim();
+        const steps = ((f.get('executionSteps') as FormArray).getRawValue() as StepRow[])
+          .map((st, j) => ({ index: j + 1, label: `Etapa ${j + 1}${st.step ? ' — ' + st.step.slice(0, 40) : ''}` }));
+        return { index: i + 1, label: `Meta ${i + 1}${text ? ' — ' + text.slice(0, 40) : ''}`, steps };
+      });
+  });
+
+  stepsOf(goalIndex: string | number | null): { index: number; label: string }[] {
+    const g = this.goalOptions().find(o => o.index === Number(goalIndex));
+    return g ? g.steps : [];
+  }
+
+  /** Posição (1..n) do bloco de meta no canvas, para o título "Meta N". */
+  goalNumber(uid: number): number {
+    return this.blocks().filter(b => b.type === 'goals').findIndex(b => b.uid === uid) + 1;
+  }
+
+  touchGoals(): void { this.goalsRev.update(n => n + 1); }
 
   // ── Paleta ──────────────────────────────────────────────────────────────────
 
@@ -114,7 +194,23 @@ export class WorkPlanNewPage implements OnInit {
 
   addBlock(def: BlockDef): void {
     if (def.unique && this.isUsed(def.type)) return;
-    this.pushBlock(def.type);
+    const uid = this.pushBlock(def.type);
+    if (def.type === 'celebrante' && this.organization) this.prefillCelebrante(this.forms.get(uid)!);
+  }
+
+  /** Card #803: o aviso do bloco prometia dados pré-preenchidos e nada vinha. */
+  private prefillCelebrante(f: FormGroup): void {
+    const o = this.organization!;
+    const str = (k: string) => (o[k] == null ? '' : String(o[k]));
+    const cityUf = [str('city'), str('state')].filter(Boolean).join('/');
+    f.patchValue({
+      name:       str('legalName'),
+      cnpj:       str('cnpj'),
+      zipCode:    str('zipCode'),
+      address:    [str('address'), str('district'), cityUf].filter(Boolean).join(', '),
+      number:     str('number'),
+      complement: str('complement'),
+    });
   }
 
   private pushBlock(type: BlockType): number {
@@ -127,6 +223,7 @@ export class WorkPlanNewPage implements OnInit {
   removeBlock(uid: number): void {
     this.forms.delete(uid);
     this.blocks.update(list => list.filter(b => b.uid !== uid));
+    this.touchGoals();
   }
 
   formOf(uid: number): FormGroup {
@@ -228,6 +325,7 @@ export class WorkPlanNewPage implements OnInit {
         });
       case 'goals':
         return this.fb.group({
+          id:                [null as number | null],
           expectedResult:    [''],
           indicator:         [''],
           verificationMeans: [''],
@@ -269,6 +367,7 @@ export class WorkPlanNewPage implements OnInit {
 
   private newAppItem(): FormGroup {
     return this.fb.group({
+      id:            [null as number | null],
       linkedGoal:    [''],
       linkedStep:    [''],
       expenseItem:   [''],
@@ -282,15 +381,23 @@ export class WorkPlanNewPage implements OnInit {
   }
 
   private newInstallment(installment: number): FormGroup {
-    return this.fb.group({ installment: [installment], dueDate: [''], value: [''], linkedGoal: [''] });
+    // Card #803: "Recebido em" (data de crédito) — é o que alimenta o "Valor recebido" da lista.
+    return this.fb.group({ installment: [installment], dueDate: [''], value: [''], linkedGoal: [''], receivedDate: [''] });
   }
 
   steps(uid: number): FormArray        { return this.formOf(uid).get('executionSteps') as FormArray; }
   appItems(uid: number): FormArray     { return this.formOf(uid).get('items') as FormArray; }
   installments(uid: number): FormArray { return this.formOf(uid).get('installments') as FormArray; }
 
-  addStep(uid: number): void        { this.steps(uid).push(this.newStep()); }
-  removeStep(uid: number, i: number): void { this.steps(uid).removeAt(i); }
+  addStep(uid: number): void        { this.steps(uid).push(this.newStep()); this.touchGoals(); }
+  removeStep(uid: number, i: number): void { this.steps(uid).removeAt(i); this.touchGoals(); }
+
+  /** Total do item = quantidade × valor unitário (calculado, como pede a especificação). */
+  recalcItem(row: AbstractControl): void {
+    const q = toNumber(row.get('quantity')?.value);
+    const u = toNumber(row.get('unitValue')?.value);
+    if (q != null && u != null) row.get('totalValue')?.setValue(formatBRL(Math.round(q * u * 100) / 100), { emitEvent: false });
+  }
 
   // ── Logotipo da Meta (goals[].logoUrl) ──────────────────────────────────────
   goalLogoUrl(uid: number): string      { return this.formOf(uid).get('logoUrl')?.value ?? ''; }
@@ -408,129 +515,165 @@ export class WorkPlanNewPage implements OnInit {
   }
 
   private hydrate(d: WorkPlanDetail): void {
+    this.currentStatus.set(d.status ?? null);
     this.headerForm.patchValue({
       title:          d.title ?? '',
       grantorId:      d.grantorId != null ? String(d.grantorId) : '',
       instrumentType: d.instrumentType ?? '',
+      partnershipId:  d.partnershipId != null ? String(d.partnershipId) : '',
     });
 
-    if (d.programNumber) {
-      const f = this.forms.get(this.pushBlock('program'))!;
-      f.patchValue({ programNumber: d.programNumber, instrumentType: d.instrumentType ?? '' });
-    }
+    const goals = d.goals ?? [];
+    const goalIndexById = new Map<number, number>();
+    goals.forEach((g, i) => { if (g.id != null) goalIndexById.set(g.id, i + 1); });
+    const goalRef = (id: number | null | undefined) => (id != null && goalIndexById.has(id) ? String(goalIndexById.get(id)) : '');
 
-    if (d.proposalNumber || d.object || d.specificObjects || d.executionLocation || d.realityDescription ||
-        d.targetAudience || d.activityDescription || d.startDate || d.endDate ||
-        d.repassValue != null || d.mandatoryCounterpart != null || d.globalValue != null) {
-      const f = this.forms.get(this.pushBlock('plan-data'))!;
-      f.patchValue({
-        proposalNumber:      this.str(d.proposalNumber),
-        object:              this.str(d.object),
-        specificObjects:     this.str(d.specificObjects),
-        executionLocation:   this.str(d.executionLocation),
-        realityDescription:  this.str(d.realityDescription),
-        targetAudience:      this.str(d.targetAudience),
-        activityDescription: this.str(d.activityDescription),
-        startDate:           this.dateOnly(d.startDate),
-        endDate:             this.dateOnly(d.endDate),
-        repassValue:         d.repassValue != null ? String(d.repassValue) : '',
-        mandatoryCounterpart: d.mandatoryCounterpart != null ? String(d.mandatoryCounterpart) : '',
-        globalValue:         d.globalValue != null ? String(d.globalValue) : '',
-      });
-    }
-
-    if (d.celebrante)  this.forms.get(this.pushBlock('celebrante'))!.patchValue(d.celebrante);
-    if (d.executada)   this.forms.get(this.pushBlock('executada'))!.patchValue(d.executada);
-    if (d.responsible) this.forms.get(this.pushBlock('responsible'))!.patchValue(d.responsible);
-
-    (d.goals ?? []).forEach(g => {
-      const f = this.forms.get(this.pushBlock('goals'))!;
-      f.patchValue({
-        expectedResult:    this.str(g.expectedResult),
-        indicator:         this.str(g.indicator),
-        verificationMeans: this.str(g.verificationMeans),
-        quantitativeMeta:  g.quantitativeMeta != null ? String(g.quantitativeMeta) : '',
-        networkAction:     g.networkAction ? 'Sim' : 'Nao',
-        logoUrl:           this.str(g.logoUrl),
-      });
-      const steps = this.parseJson(g.executionSteps);
-      if (steps.length) {
-        const fa = f.get('executionSteps') as FormArray;
-        fa.clear();
-        steps.forEach(s => { const fg = this.newStep(); fg.patchValue(s); fa.push(fg); });
-      }
-    });
-
-    if (d.applicationPlans?.length) {
-      const fa = this.forms.get(this.pushBlock('app-detailed'))!.get('items') as FormArray;
-      fa.clear();
-      d.applicationPlans.forEach(it => {
-        const fg = this.newAppItem();
-        fg.patchValue({
-          linkedGoal:    it.linkedGoalId != null ? String(it.linkedGoalId) : '',
-          linkedStep:    it.linkedStepId != null ? String(it.linkedStepId) : '',
-          expenseItem:   this.str(it.expenseItem),
-          inKindPayment: it.inKindPayment ? 'Sim' : 'Nao',
-          expenseType:   this.str(it.expenseType),
-          unit:          this.str(it.unit),
-          quantity:      it.quantity  != null ? String(it.quantity)  : '',
-          unitValue:     it.unitValue != null ? String(it.unitValue) : '',
-          totalValue:    it.totalValue != null ? String(it.totalValue) : '',
+    // Card #803: cada bloco é remontado a partir do que foi gravado, na ORDEM salva no
+    // `layout` (antes a ordem era fixa, o "Plano de Aplicação – Resumo" sumia e "Dados do
+    // Programa" só voltava se o número estivesse preenchido).
+    let goalCursor = 0;
+    const done = new Set<BlockType>();
+    const fill: Record<BlockType, (raw?: Record<string, unknown>) => void> = {
+      'program': () => {
+        const f = this.forms.get(this.pushBlock('program'))!;
+        f.patchValue({ programNumber: d.programNumber ?? '', instrumentType: d.instrumentType ?? '' });
+      },
+      'plan-data': () => {
+        const f = this.forms.get(this.pushBlock('plan-data'))!;
+        f.patchValue({
+          proposalNumber:      this.str(d.proposalNumber),
+          object:              this.str(d.object),
+          specificObjects:     this.str(d.specificObjects),
+          executionLocation:   this.str(d.executionLocation),
+          realityDescription:  this.str(d.realityDescription),
+          targetAudience:      this.str(d.targetAudience),
+          activityDescription: this.str(d.activityDescription),
+          startDate:           this.dateOnly(d.startDate),
+          endDate:             this.dateOnly(d.endDate),
+          repassValue:         d.repassValue != null ? formatBRL(d.repassValue) : '',
+          mandatoryCounterpart: d.mandatoryCounterpart != null ? formatBRL(d.mandatoryCounterpart) : '',
+          globalValue:         d.globalValue != null ? formatBRL(d.globalValue) : '',
         });
-        fa.push(fg);
-      });
-    }
-
-    if (d.reimbursements?.length) {
-      const fa = this.forms.get(this.pushBlock('disbursement'))!.get('installments') as FormArray;
-      fa.clear();
-      d.reimbursements.forEach((r, i) => {
-        const fg = this.newInstallment(r.installment ?? i + 1);
-        fg.patchValue({
-          dueDate:    this.dateOnly(r.monthYear),
-          value:      r.value != null ? String(r.value) : '',
-          linkedGoal: r.linkedGoalId != null ? String(r.linkedGoalId) : '',
+      },
+      'celebrante':  () => { const f = this.forms.get(this.pushBlock('celebrante'))!;  if (d.celebrante) f.patchValue(d.celebrante); },
+      'executada':   () => { const f = this.forms.get(this.pushBlock('executada'))!;   if (d.executada) f.patchValue(d.executada); },
+      'responsible': () => { const f = this.forms.get(this.pushBlock('responsible'))!; if (d.responsible) f.patchValue(d.responsible); },
+      'goals': () => {
+        const g = goals[goalCursor++];
+        const f = this.forms.get(this.pushBlock('goals'))!;
+        if (!g) return;
+        f.patchValue({
+          id:                g.id ?? null,
+          expectedResult:    this.str(g.expectedResult),
+          indicator:         this.str(g.indicator),
+          verificationMeans: this.str(g.verificationMeans),
+          quantitativeMeta:  g.quantitativeMeta != null ? String(g.quantitativeMeta).replace('.', ',') : '',
+          networkAction:     g.networkAction ? 'Sim' : 'Nao',
+          logoUrl:           this.str(g.logoUrl),
         });
-        fa.push(fg);
-      });
-    }
-
-    const members = this.parseJson(d.teamWorkContent);
-    if (members.length) {
-      const fa = this.forms.get(this.pushBlock('team'))!.get('members') as FormArray;
-      fa.clear();
-      members.forEach(m => { const fg = this.newMember(); fg.patchValue(m); fa.push(fg); });
-    }
-
-    const actions = this.parseJson(d.monitoringContent);
-    if (actions.length) {
-      const fa = this.forms.get(this.pushBlock('monitoring'))!.get('actions') as FormArray;
-      fa.clear();
-      actions.forEach(a => { const fg = this.newAction(); fg.patchValue(a); fa.push(fg); });
-    }
-
-    if (Array.isArray(d.layout)) {
-      for (const raw of d.layout as Array<Record<string, unknown>>) {
-        if (raw['type'] === 'free-text') {
-          const f = this.forms.get(this.pushBlock('free-text'))!;
-          f.patchValue({ title: this.str(raw['title']), content: this.str(raw['content']) });
-        } else if (raw['type'] === 'free-table') {
-          const f = this.forms.get(this.pushBlock('free-table'))!;
-          const cols = Array.isArray(raw['columns']) ? raw['columns'] as string[] : [];
-          const rows = Array.isArray(raw['rows']) ? raw['rows'] as string[][] : [];
-          const colsFa = f.get('columns') as FormArray;
-          const rowsFa = f.get('rows') as FormArray;
-          colsFa.clear(); rowsFa.clear();
-          cols.forEach(c => colsFa.push(this.newColumn(c)));
-          if (colsFa.length === 0) colsFa.push(this.newColumn('Coluna 1'));
-          rows.forEach(cells => {
-            const list = cells.length ? cells : Array(colsFa.length).fill('');
-            rowsFa.push(this.fb.group({ cells: this.fb.array(list.map(c => this.fb.control(c))) }));
-          });
-          if (rowsFa.length === 0) rowsFa.push(this.newFreeRow(colsFa.length));
+        const steps = this.parseJson(g.executionSteps);
+        if (steps.length) {
+          const fa = f.get('executionSteps') as FormArray;
+          fa.clear();
+          steps.forEach(st => { const fg = this.newStep(); fg.patchValue(st); fa.push(fg); });
         }
-      }
+      },
+      'app-detailed': () => {
+        const fa = this.forms.get(this.pushBlock('app-detailed'))!.get('items') as FormArray;
+        if (!d.applicationPlans?.length) return;
+        fa.clear();
+        d.applicationPlans.forEach(it => {
+          const fg = this.newAppItem();
+          fg.patchValue({
+            id:            it.id ?? null,
+            linkedGoal:    goalRef(it.linkedGoalId),
+            linkedStep:    it.linkedStepId != null ? String(it.linkedStepId) : '',
+            expenseItem:   this.str(it.expenseItem),
+            inKindPayment: it.inKindPayment ? 'Sim' : 'Nao',
+            expenseType:   this.str(it.expenseType),
+            unit:          this.str(it.unit),
+            quantity:      it.quantity  != null ? String(it.quantity).replace('.', ',') : '',
+            unitValue:     it.unitValue != null ? formatBRL(it.unitValue) : '',
+            totalValue:    it.totalValue != null ? formatBRL(it.totalValue) : '',
+          });
+          fa.push(fg);
+        });
+      },
+      'app-summary': () => { this.pushBlock('app-summary'); },
+      'disbursement': () => {
+        const fa = this.forms.get(this.pushBlock('disbursement'))!.get('installments') as FormArray;
+        if (!d.reimbursements?.length) return;
+        fa.clear();
+        d.reimbursements.forEach((r, i) => {
+          const fg = this.newInstallment(r.installment ?? i + 1);
+          fg.patchValue({
+            dueDate:      this.dateOnly(r.monthYear),
+            value:        r.value != null ? formatBRL(r.value) : '',
+            linkedGoal:   goalRef(r.linkedGoalId),
+            receivedDate: this.dateOnly(r.receivedDate ?? null),
+          });
+          fa.push(fg);
+        });
+      },
+      'team': () => {
+        const fa = this.forms.get(this.pushBlock('team'))!.get('members') as FormArray;
+        const members = this.parseJson(d.teamWorkContent);
+        if (!members.length) return;
+        fa.clear();
+        members.forEach(m => { const fg = this.newMember(); fg.patchValue(m); fa.push(fg); });
+      },
+      'monitoring': () => {
+        const fa = this.forms.get(this.pushBlock('monitoring'))!.get('actions') as FormArray;
+        const actions = this.parseJson(d.monitoringContent);
+        if (!actions.length) return;
+        fa.clear();
+        actions.forEach(a => { const fg = this.newAction(); fg.patchValue(a); fa.push(fg); });
+      },
+      'free-text': raw => {
+        const f = this.forms.get(this.pushBlock('free-text'))!;
+        f.patchValue({ title: this.str(raw?.['title']), content: this.str(raw?.['content']) });
+      },
+      'free-table': raw => {
+        const f = this.forms.get(this.pushBlock('free-table'))!;
+        const cols = Array.isArray(raw?.['columns']) ? raw!['columns'] as string[] : [];
+        const rows = Array.isArray(raw?.['rows']) ? raw!['rows'] as string[][] : [];
+        const colsFa = f.get('columns') as FormArray;
+        const rowsFa = f.get('rows') as FormArray;
+        colsFa.clear(); rowsFa.clear();
+        cols.forEach(c => colsFa.push(this.newColumn(c)));
+        if (colsFa.length === 0) colsFa.push(this.newColumn('Coluna 1'));
+        rows.forEach(cells => {
+          const list = cells.length ? cells : Array(colsFa.length).fill('');
+          rowsFa.push(this.fb.group({ cells: this.fb.array(list.map(c => this.fb.control(c))) }));
+        });
+        if (rowsFa.length === 0) rowsFa.push(this.newFreeRow(colsFa.length));
+      },
+    };
+
+    const layout = Array.isArray(d.layout) ? (d.layout as Array<Record<string, unknown>>) : [];
+    for (const raw of layout) {
+      const type = raw?.['type'] as BlockType;
+      if (!type || !(type in fill)) continue;
+      if (type === 'goals' && goalCursor >= goals.length) continue;
+      if (type !== 'goals' && type !== 'free-text' && type !== 'free-table' && done.has(type)) continue;
+      fill[type](raw);
+      done.add(type);
     }
+
+    // Planos antigos (sem layout) ou dados que o layout não cobre: entram no fim.
+    const has = (t: BlockType) => done.has(t);
+    if (!has('program') && d.programNumber) fill['program']();
+    if (!has('plan-data') && (d.proposalNumber || d.object || d.specificObjects || d.executionLocation || d.realityDescription ||
+        d.targetAudience || d.activityDescription || d.startDate || d.endDate || d.repassValue || d.mandatoryCounterpart || d.globalValue)) fill['plan-data']();
+    if (!has('celebrante') && d.celebrante) fill['celebrante']();
+    if (!has('executada') && d.executada) fill['executada']();
+    if (!has('responsible') && d.responsible) fill['responsible']();
+    while (goalCursor < goals.length) fill['goals']();
+    if (!has('app-detailed') && d.applicationPlans?.length) fill['app-detailed']();
+    if (!has('disbursement') && d.reimbursements?.length) fill['disbursement']();
+    if (!has('team') && this.parseJson(d.teamWorkContent).length) fill['team']();
+    if (!has('monitoring') && this.parseJson(d.monitoringContent).length) fill['monitoring']();
+    this.touchGoals();
   }
 
   // ── Exportar PDF ──────────────────────────────────────────────────────────────
@@ -568,11 +711,15 @@ export class WorkPlanNewPage implements OnInit {
     }
 
     const h = this.headerForm.getRawValue();
+    const editing = this.planId() != null;
+    // Card #803: o "Salvar" não manda mais o status — reenviar "Rascunho" devolvia um plano
+    // Ativo a Rascunho (Admin/Master) ou era recusado (demais perfis). Plano novo nasce
+    // Rascunho pelo padrão do servidor; o status muda pelo menu da lista.
     const payload: CreateWorkPlanPayload = {
       title:          h.title,
       grantorId:      Number(h.grantorId),
       instrumentType: h.instrumentType || undefined,
-      status:         'Draft',
+      partnershipId:  h.partnershipId ? Number(h.partnershipId) : (editing ? null : undefined),
     };
 
     for (const block of this.blocks()) {
@@ -609,6 +756,7 @@ export class WorkPlanNewPage implements OnInit {
           const steps = (v.executionSteps as StepRow[])
             .filter(s => s.step || s.place || s.period || s.startDate || s.endDate);
           const goal = pruneEmpty({
+            id:                v.id ?? undefined,
             expectedResult:    v.expectedResult,
             indicator:         v.indicator,
             verificationMeans: v.verificationMeans,
@@ -624,8 +772,10 @@ export class WorkPlanNewPage implements OnInit {
           const items = (v.items as AppItemRow[])
             .filter(r => r.expenseItem || r.expenseType || r.quantity || r.totalValue)
             .map(r => ({
-              linkedGoalId:  toNumber(r.linkedGoal),
-              linkedStepId:  toNumber(r.linkedStep),
+              ...(r.id ? { id: r.id } : {}),
+              // Card #803: a meta vai pela posição no plano; o servidor troca pelo id gravado.
+              linkedGoalIndex: toNumber(r.linkedGoal),
+              linkedStepId:  r.linkedGoal ? toNumber(r.linkedStep) : undefined,
               expenseItem:   r.expenseItem,
               inKindPayment: r.inKindPayment === 'Sim',
               expenseType:   r.expenseType,
@@ -644,7 +794,9 @@ export class WorkPlanNewPage implements OnInit {
               installment:  Number(r.installment) || idx + 1,
               monthYear:    r.dueDate,
               value:        toNumber(r.value) ?? 0,
-              linkedGoalId: toNumber(r.linkedGoal),
+              linkedGoalIndex: toNumber(r.linkedGoal),
+              received:     !!r.receivedDate,
+              receivedDate: r.receivedDate || undefined,
             }));
           if (rows.length) payload.reimbursements = rows;
           break;

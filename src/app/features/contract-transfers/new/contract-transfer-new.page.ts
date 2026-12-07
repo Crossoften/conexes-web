@@ -274,6 +274,11 @@ export class ContractTransferNewPage implements OnInit {
 
   private dstr(s: string | null | undefined): string { return s ? String(s).slice(0, 10) : ''; }
   private nstr(n: number | null | undefined): string { return n != null ? String(n) : ''; }
+  /** Card #803: valor em reais para o campo de texto ("1.500,50"). Antes ia "1500.5", que o
+   *  toNumber lê como 15005 — editar e salvar multiplicava por 10 todo valor com centavos. */
+  private mstr(n: number | null | undefined): string {
+    return n != null ? Number(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+  }
 
   /** ISO (yyyy-mm-dd…) → dd/mm/aaaa para exibição nos campos mascarados. */
   private dbr(value: string | null | undefined): string {
@@ -338,28 +343,28 @@ export class ContractTransferNewPage implements OnInit {
       tipoContratualizacao:  d.contractingType ?? '',
       validationType:        d.validationType ?? '',
       gestorParceria:        d.manager ?? '',
-      dataInicio:            this.dstr(d.startDate),
-      dataTermino:           this.dstr(d.endDate),
-      dataAssinatura:        this.dstr(d.signatureDate),
+      dataInicio:            this.dbr(d.startDate),
+      dataTermino:           this.dbr(d.endDate),
+      dataAssinatura:        this.dbr(d.signatureDate),
       nroProcessoAdmin:      d.adminProcessNumber ?? '',
       nroTermo:              d.termNumber ?? '',
       nroDispensa:           d.dispensationNumber ?? '',
-      dataImpressaoAnexo1:   this.dstr(anx[0]?.printDate),
-      dataLimite1:           this.dstr(anx[0]?.deadlineDate),
+      dataImpressaoAnexo1:   this.dbr(anx[0]?.printDate),
+      dataLimite1:           this.dbr(anx[0]?.deadlineDate),
       tipoValidacao1:        anx[0]?.validationType ?? '',
-      dataImpressaoAnexo2:   this.dstr(anx[1]?.printDate),
-      dataLimite2:           this.dstr(anx[1]?.deadlineDate),
+      dataImpressaoAnexo2:   this.dbr(anx[1]?.printDate),
+      dataLimite2:           this.dbr(anx[1]?.deadlineDate),
       tipoValidacao2:        anx[1]?.validationType ?? '',
-      valorRecursoMunicipal: this.nstr(d.municipalValue),
-      valorRecursoEstadual:  this.nstr(d.stateValue),
-      valorRecursoFederal:   this.nstr(d.federalValue),
+      valorRecursoMunicipal: this.mstr(d.municipalValue),
+      valorRecursoEstadual:  this.mstr(d.stateValue),
+      valorRecursoFederal:   this.mstr(d.federalValue),
       fonteRecursoMunicipal: d.municipalSource ?? '',
       fonteRecursoEstadual:  d.stateSource ?? '',
       fonteRecursoFederal:   d.federalSource ?? '',
       contaRecursoMunicipal: d.municipalAccount ?? '',
       contaRecursoEstadual:  d.stateAccount ?? '',
       contaRecursoFederal:   d.federalAccount ?? '',
-      valorTotal:            this.nstr(d.totalValue),
+      valorTotal:            this.mstr(d.totalValue),
       objeto:                d.object ?? '',
       ocultarPortal:         d.hideTransparency ? 'Sim' : 'Nao',
       qtdeDiasPrestacao:     this.nstr(d.accountRenderingQty),
@@ -380,15 +385,19 @@ export class ContractTransferNewPage implements OnInit {
           p.installment ?? i + 1,
           p.competency ?? '',
           String(p.dueDate ?? '').slice(0, 10), // Card #768 (item 68): campo de calendário (yyyy-mm-dd)
-          this.nstr(p.value),
+          this.mstr(p.value),
+          p.receivedDate ? String(p.receivedDate).slice(0, 10) : '',
         ));
       });
-      // Reconstrói o "Tipo de recebimento" a partir da tabela salva (o back não
-      // persiste essa config — front-first).
-      const recurring = d.payables.length > 1;
+    }
+    // Card #803: o servidor grava "Tipo de recebimento", "Número de repasses" e "Definir valor
+    // e data manualmente"; a tela não mandava e, ao reabrir, deduzia pelo nº de linhas.
+    if (d.receiptType || d.payables?.length) {
+      const recurring = d.receiptType ? d.receiptType === 'Recurring' : (d.payables?.length ?? 0) > 1;
       this.form.patchValue({
         receiptType:       recurring ? 'Recorrente' : 'Unico',
-        installmentsCount: recurring ? String(d.payables.length) : '',
+        installmentsCount: d.installmentsCount != null ? String(d.installmentsCount) : recurring ? String(d.payables?.length ?? '') : '',
+        manualSchedule:    !!d.manualSchedule,
       });
     }
   }
@@ -399,12 +408,15 @@ export class ContractTransferNewPage implements OnInit {
     return this.form.get('payables') as FormArray;
   }
 
-  private newPayable(installment: number, competency = '', dueDate = '', value: string | number = ''): FormGroup {
+  private newPayable(installment: number, competency = '', dueDate = '', value: string | number = '', receivedDate = ''): FormGroup {
     return this.fb.group({
-      installment: [installment],
-      competency:  [competency],
-      dueDate:     [dueDate],
-      value:       [value],
+      installment:  [installment],
+      competency:   [competency],
+      dueDate:      [dueDate],
+      value:        [value],
+      // Card #803: data de crédito. Antes o cronograma era regravado sem ela e toda parcela
+      // recebida voltava a "Prevista" (zerando o Valor recebido) a cada edição do termo.
+      receivedDate: [receivedDate],
     });
   }
 
@@ -429,13 +441,13 @@ export class ContractTransferNewPage implements OnInit {
     this.payables.clear();
 
     if (type !== 'Recorrente') {
-      this.payables.push(this.newPayable(1, '', '', total ? String(total) : ''));
+      this.payables.push(this.newPayable(1, '', '', total ? this.mstr(total) : ''));
       return;
     }
 
     const count  = Math.max(1, Number(this.form.get('installmentsCount')?.value) || 0);
     const manual = this.form.get('manualSchedule')?.value === true;
-    const per    = manual || !total ? '' : String(this.round2(total / count));
+    const per    = manual || !total ? '' : this.mstr(this.round2(total / count));
 
     for (let i = 0; i < count; i++) {
       const competency = manual ? '' : this.monthOptions[i % 12].value;
@@ -493,7 +505,7 @@ export class ContractTransferNewPage implements OnInit {
     // Cronograma: o back exige dueDate obrigatório e em ISO 8601. Consideramos
     // "com conteúdo" as linhas que tenham mês, valor ou data; todas elas precisam
     // de uma data válida (dd/mm/aaaa) — senão bloqueamos com aviso claro.
-    const scheduleRows = (v.payables as { competency: string; dueDate: string; value: string }[])
+    const scheduleRows = (v.payables as { competency: string; dueDate: string; value: string; receivedDate: string }[])
       .filter(p => p.competency || p.value || p.dueDate);
 
     if (scheduleRows.some(p => !this.toIso(p.dueDate))) {
@@ -507,43 +519,51 @@ export class ContractTransferNewPage implements OnInit {
       competency:  p.competency || undefined,
       dueDate:     this.toIso(p.dueDate)!,
       value:       toNumber(p.value) ?? 0,
+      received:    !!p.receivedDate,
+      receivedDate: this.toIso(p.receivedDate),
     }));
 
+    // Card #803: na edição, campo apagado vai como null (antes não ia, e o valor antigo ficava).
+    const editing = this.partnershipId() != null;
+    const txt = (x: unknown) => (x ? x : editing ? null : undefined) as any;
     const payload: PartnershipPayload = {
       title:                 v.title,
-      manager:               v.gestorParceria      || undefined,
-      startDate:             this.toIso(v.dataInicio),
-      endDate:               this.toIso(v.dataTermino),
-      signatureDate:         this.toIso(v.dataAssinatura),
-      adminProcessNumber:    v.nroProcessoAdmin    || undefined,
-      termNumber:            v.nroTermo            || undefined,
-      dispensationNumber:    v.nroDispensa         || undefined,
-      municipalValue:        toNumber(v.valorRecursoMunicipal),
-      stateValue:            toNumber(v.valorRecursoEstadual),
-      federalValue:          toNumber(v.valorRecursoFederal),
-      municipalSource:       v.fonteRecursoMunicipal || undefined,
-      stateSource:           v.fonteRecursoEstadual  || undefined,
-      federalSource:         v.fonteRecursoFederal   || undefined,
-      municipalAccount:      v.contaRecursoMunicipal || undefined,
-      stateAccount:          v.contaRecursoEstadual  || undefined,
-      federalAccount:        v.contaRecursoFederal   || undefined,
-      totalValue:            toNumber(v.valorTotal),
-      object:                v.objeto              || undefined,
+      manager:               txt(v.gestorParceria),
+      startDate:             txt(this.toIso(v.dataInicio)),
+      endDate:               txt(this.toIso(v.dataTermino)),
+      signatureDate:         txt(this.toIso(v.dataAssinatura)),
+      adminProcessNumber:    txt(v.nroProcessoAdmin),
+      termNumber:            txt(v.nroTermo),
+      dispensationNumber:    txt(v.nroDispensa),
+      municipalValue:        toNumber(v.valorRecursoMunicipal) ?? (editing ? 0 : undefined) as any,
+      stateValue:            toNumber(v.valorRecursoEstadual) ?? (editing ? 0 : undefined) as any,
+      federalValue:          toNumber(v.valorRecursoFederal) ?? (editing ? 0 : undefined) as any,
+      municipalSource:       txt(v.fonteRecursoMunicipal),
+      stateSource:           txt(v.fonteRecursoEstadual),
+      federalSource:         txt(v.fonteRecursoFederal),
+      municipalAccount:      txt(v.contaRecursoMunicipal),
+      stateAccount:          txt(v.contaRecursoEstadual),
+      federalAccount:        txt(v.contaRecursoFederal),
+      totalValue:            toNumber(v.valorTotal) ?? (editing ? 0 : undefined) as any,
+      object:                txt(v.objeto),
       hideTransparency:      v.ocultarPortal === 'Sim',
-      accountRenderingQty:   toNumber(v.qtdeDiasPrestacao),
-      analysisDaysQty:       toNumber(v.qtdeDiasAnalise),
-      monitoringCommission:  v.comissaoMonitoramento || undefined,
-      authorizedLaw:         v.leiAutorizadora     || undefined,
-      parliamentaryExemplar: v.emendaParlamentar   || undefined,
+      accountRenderingQty:   toNumber(v.qtdeDiasPrestacao) ?? (editing ? 0 : undefined) as any,
+      analysisDaysQty:       toNumber(v.qtdeDiasAnalise) ?? (editing ? 0 : undefined) as any,
+      monitoringCommission:  txt(v.comissaoMonitoramento),
+      authorizedLaw:         txt(v.leiAutorizadora),
+      parliamentaryExemplar: txt(v.emendaParlamentar),
       status:                v.status as PartnershipStatus,
-      validationType:        v.validationType      || undefined,
-      contractingType:       v.tipoContratualizacao || undefined,
-      department:            v.secretaria          || undefined,
+      validationType:        txt(v.validationType),
+      contractingType:       txt(v.tipoContratualizacao),
+      department:            txt(v.secretaria),
       grantorId:             Number(v.concessor),
       entityId:              Number(v.entidade),
       responsibles,
       payables,
-      annexes:               annexes.length ? annexes : undefined,
+      annexes:               annexes.length ? annexes : (editing ? [] : undefined),
+      receiptType:           v.receiptType === 'Recorrente' ? 'Recurring' : 'Single',
+      installmentsCount:     v.receiptType === 'Recorrente' ? (Number(v.installmentsCount) || payables.length || undefined) : undefined,
+      manualSchedule:        !!v.manualSchedule,
     };
 
     const id = this.partnershipId();
@@ -562,7 +582,15 @@ export class ContractTransferNewPage implements OnInit {
         if (!id && staged.length && saved?.id) {
           forkJoin(staged.map(f => this.svc.addFile(saved.id, {
             fileUrl: f.fileUrl, fileKey: (f as any).fileKey, description: f.description || undefined,
-          }))).subscribe({ next: finish, error: finish });
+          }))).subscribe({
+            next: finish,
+            // Card #803: antes a falha ao vincular um anexo passava calada, com mensagem de sucesso.
+            error: () => {
+              this.loading.set(false);
+              this.notify.error('A parceria foi salva, mas um ou mais anexos não foram vinculados. Abra a aba Anexos e envie de novo.');
+              this.router.navigate(['/contract-transfers', saved.id, 'edit'], { queryParams: { tab: 'anexos' } });
+            },
+          });
         } else {
           finish();
         }

@@ -14,6 +14,9 @@ import {
   PartnershipRef,
   PartnershipFile,
   PartnershipFilePayload,
+  PartnershipInstrumentItem,
+  PartnershipReceivableItem,
+  PartnershipFinancial,
 } from './contract-transfers.model';
 
 export interface PartnershipListParams {
@@ -55,8 +58,33 @@ export class ContractTransfersService {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 
-  exportExcel(): Observable<Blob> {
-    return this.http.get(`${this.base}/export/excel`, { responseType: 'blob' });
+  exportExcel(filters: { title?: string; status?: string } = {}): Observable<Blob> {
+    let params = new HttpParams();
+    if (filters.title)  params = params.set('title', filters.title);
+    if (filters.status) params = params.set('status', filters.status);
+    return this.http.get(`${this.base}/export/excel`, { params, responseType: 'blob' });
+  }
+
+  // ── Card #803: ações do menu "Opções" que só mostravam "em desenvolvimento" ──
+
+  getInstruments(id: number): Observable<PartnershipInstrumentItem[]> {
+    return this.http.get<PartnershipInstrumentItem[]>(`${this.base}/${id}/instruments`);
+  }
+
+  addInstrument(id: number, payload: { type: string; date: string; object?: string; newValue?: number; newEndDate?: string }): Observable<PartnershipInstrumentItem> {
+    return this.http.post<PartnershipInstrumentItem>(`${this.base}/${id}/instruments`, payload);
+  }
+
+  deleteInstrument(id: number, instrumentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.base}/${id}/instruments/${instrumentId}`);
+  }
+
+  getReceivables(id: number): Observable<PartnershipReceivableItem[]> {
+    return this.http.get<PartnershipReceivableItem[]>(`${this.base}/${id}/receivables`);
+  }
+
+  getFinancial(id: number): Observable<PartnershipFinancial> {
+    return this.http.get<PartnershipFinancial>(`${this.base}/${id}/financial`);
   }
 
   // ── Anexos com arquivo (/v1/partnerships/{id}/files) ────────────────────────

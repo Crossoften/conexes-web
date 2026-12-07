@@ -2,6 +2,7 @@
 export interface AccountabilityListItem {
   id: number;
   partnershipId: number;
+  partnership?: { id: number; title: string; termNumber?: string | null } | null;
   title: string;
   status: 'Open' | 'Approved' | 'Returned';
   periodStart: string | null;

@@ -14,5 +14,10 @@ export const workPlansRoutes: Routes = [
   {
     path: ':id/edit',
     component: WorkPlanNewPage
+  },
+  // Card #803: o "Visualizar" da lista levava a um endereço inexistente (página 404).
+  {
+    path: ':id/view',
+    component: WorkPlanNewPage
   }
 ];

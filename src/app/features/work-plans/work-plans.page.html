@@ -60,7 +60,7 @@
         <div class="table-card">
           <div class="table-card__header">
             <div class="search-wrap">
-              <input class="search" type="text" placeholder="Buscar">
+              <input class="search" type="text" placeholder="Buscar" (input)="onDashSearch('proposals', $any($event.target).value)">
               <svg class="search-icon" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             </div>
             <a class="view-all-link" (click)="store.setTab('proposals')">Ver todas</a>
@@ -70,8 +70,8 @@
               <thead><tr><th class="th th--check"></th><th class="th">Nome da proposta</th><th class="th">Status</th></tr></thead>
               <tbody>
                 @for (item of store.dashboardProposals(); track item.id) {
-                  <tr class="tr">
-                    <td class="td td--check"><label class="checkbox"><input type="checkbox" class="checkbox__input"><span class="checkbox__box"></span></label></td>
+                  <tr class="tr tr--link" (click)="onView(item.id)" title="Visualizar">
+                    <td class="td td--check"></td>
                     <td class="td td--name">{{ item.title }}</td>
                     <td class="td">
                       <span class="status-badge" [ngClass]="'status-badge--' + statusConfig[item.status].variant">
@@ -91,7 +91,7 @@
         <div class="table-card">
           <div class="table-card__header">
             <div class="search-wrap">
-              <input class="search" type="text" placeholder="Buscar">
+              <input class="search" type="text" placeholder="Buscar" (input)="onDashSearch('plans', $any($event.target).value)">
               <svg class="search-icon" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
             </div>
             <a class="view-all-link" (click)="store.setTab('active-plans')">Ver todas</a>
@@ -101,8 +101,8 @@
               <thead><tr><th class="th th--check"></th><th class="th">Nome do plano</th><th class="th">Status</th></tr></thead>
               <tbody>
                 @for (item of store.dashboardPlans(); track item.id) {
-                  <tr class="tr">
-                    <td class="td td--check"><label class="checkbox"><input type="checkbox" class="checkbox__input"><span class="checkbox__box"></span></label></td>
+                  <tr class="tr tr--link" (click)="onView(item.id)" title="Visualizar">
+                    <td class="td td--check"></td>
                     <td class="td td--name">{{ item.title }}</td>
                     <td class="td">
                       <span class="status-badge" [ngClass]="'status-badge--' + statusConfig[item.status].variant">{{ statusConfig[item.status].label }}</span>
@@ -123,22 +123,21 @@
           <svg class="search-icon" viewBox="0 0 20 20" fill="none"><circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.5"/><path d="M13.5 13.5L17 17" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
         </div>
 
+        @if (store.activeTab() === 'proposals') {
         <div class="select-wrap">
           <select class="select select--pill" [value]="store.filters().status" (change)="store.setStatus($any($event.target).value)">
             @for (opt of statusOptions; track opt.value) { <option [value]="opt.value">{{ opt.label }}</option> }
           </select>
           <svg class="select-chevron" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
+        }
 
         <button class="btn-outline btn-pill" (click)="store.exportExcel()">
           Exportar
           <svg viewBox="0 0 24 24" fill="none" width="16" height="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="12" y1="18" x2="12" y2="12"></line><polyline points="9 15 12 18 15 15"></polyline></svg>
         </button>
 
-        <button class="btn-outline btn-pill btn-import">
-          <svg viewBox="0 0 24 24" fill="none" width="16" height="16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-          Importar
-        </button>
+        <!-- Card #803: o botão "Importar" não tinha função ligada; saiu até existir a importação. -->
       </div>
 
       <div class="table-wrap">
@@ -147,6 +146,7 @@
             <tr>
               <th class="th th--check"><label class="checkbox"><input type="checkbox" class="checkbox__input" [checked]="store.allPageSelected()" [indeterminate]="store.somePageSelected()" (change)="store.toggleAllPage(store.pageItems())"><span class="checkbox__box"></span></label></th>
               <th class="th th--sortable" (click)="store.setSort('title')">Título <span class="sort-icon" [ngClass]="'sort--' + getSortState('title')"></span></th>
+              <th class="th th--sortable" (click)="store.setSort('instrument')">Instrumento <span class="sort-icon" [ngClass]="'sort--' + getSortState('instrument')"></span></th>
               <th class="th th--sortable" (click)="store.setSort('agency')">Órgão <span class="sort-icon" [ngClass]="'sort--' + getSortState('agency')"></span></th>
               <th class="th th--sortable" (click)="store.setSort('startDate')">Data início <span class="sort-icon" [ngClass]="'sort--' + getSortState('startDate')"></span></th>
               <th class="th th--sortable" (click)="store.setSort('transferValue')">Valor repasse <span class="sort-icon" [ngClass]="'sort--' + getSortState('transferValue')"></span></th>
@@ -160,15 +160,15 @@
           <tbody>
             @if (store.loading()) {
               @for (i of [1,2,3,4,5]; track i) {
-                <tr class="tr--skeleton"><td colspan="10"><div class="skeleton"></div></td></tr>
+                <tr class="tr--skeleton"><td colspan="11"><div class="skeleton"></div></td></tr>
               }
             } @else if (store.error()) {
-              <tr><td class="td--empty" colspan="10">
+              <tr><td class="td--empty" colspan="11">
                 <p class="empty-title">Erro ao carregar dados</p>
                 <span class="empty-desc">{{ store.error() }}</span>
               </td></tr>
             } @else if (store.pageItems().length === 0) {
-              <tr><td class="td--empty" colspan="10">
+              <tr><td class="td--empty" colspan="11">
                 <svg class="empty-icon" viewBox="0 0 24 24" fill="none" width="48" height="48" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                   <polyline points="14 2 14 8 20 8"/>
@@ -189,6 +189,7 @@
               <tr class="tr" [class.tr--selected]="store.selectedIds().has(item.id)">
                 <td class="td td--check"><label class="checkbox"><input type="checkbox" class="checkbox__input" [checked]="store.selectedIds().has(item.id)" (change)="store.toggleRow(item.id)"><span class="checkbox__box"></span></label></td>
                 <td class="td td--mono">{{ item.title }}</td>
+                <td class="td">{{ item.instrument }}</td>
                 <td class="td">{{ item.agency }}</td>
                 <td class="td">{{ item.startDate }}</td>
                 <td class="td">{{ item.transferValue }}</td>

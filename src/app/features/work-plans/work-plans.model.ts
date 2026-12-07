@@ -43,6 +43,19 @@ export interface WorkPlanListItem {
   repassValue:      number | null;
   teamWorkContent?: string | null;   // JSON-in-string dos membros (→ coluna Equipe)
   grantor?:         { legalName?: string; tradeName?: string } | null;
+  receivedValue?:   number | null;     // Card #803: soma das parcelas recebidas (calculada no servidor)
+  partnership?:     { id: number; title: string; termNumber?: string | null } | null;
+}
+
+/** Card #803: instrumento (termo/parceria) ao qual o plano pertence. */
+export interface WorkPlanPartnershipRef {
+  id:        number;
+  title:     string;
+  code:      string | null;
+  grantor:   string | null;
+  object:    string | null;
+  startDate: string | null;
+  endDate:   string | null;
 }
 
 /** ViewModel de linha da tabela (valores já formatados). */
@@ -54,6 +67,7 @@ export interface WorkPlanRow {
   transferValue: string;
   team:          string;
   receivedValue: string;
+  instrument:    string;
   type:          string;
   status:        WorkPlanStatus | '';
 }
@@ -125,6 +139,7 @@ export interface WorkPlanResponsiblePayload {
 }
 
 export interface WorkPlanGoalPayload {
+  id?:                number;
   expectedResult?:    string;
   indicator?:         string;
   verificationMeans?: string;
@@ -135,7 +150,9 @@ export interface WorkPlanGoalPayload {
 }
 
 export interface ApplicationPlanPayload {
-  linkedGoalId?: number;
+  id?:              number;
+  linkedGoalId?:    number;
+  linkedGoalIndex?: number;   // Card #803: posição da meta no plano (1 = primeira)
   linkedStepId?: number;
   expenseItem:   string;
   inKindPayment?: boolean;
@@ -149,8 +166,11 @@ export interface ApplicationPlanPayload {
 export interface ReimbursementPayload {
   installment:   number;
   monthYear:     string;
-  value:         number;
-  linkedGoalId?: number;
+  value:            number;
+  linkedGoalId?:    number;
+  linkedGoalIndex?: number;
+  received?:        boolean;
+  receivedDate?:    string | null;
 }
 
 /** Entidade completa retornada por GET /v1/work-plans/{id} (para edição). */
@@ -180,6 +200,8 @@ export interface WorkPlanDetail {
   layout?:               unknown;
   grantorId?:            number | null;
   projectId?:            number | null;
+  partnershipId?:        number | null;
+  partnership?:          { id: number; title: string; termNumber?: string | null; object?: string | null; startDate?: string | null; endDate?: string | null } | null;
   celebrante?:           OSCCelebrantePayload | null;
   executada?:            OSCExecutadaPayload | null;
   responsible?:          WorkPlanResponsiblePayload | null;
@@ -213,6 +235,7 @@ export interface CreateWorkPlanPayload {
   layout?:               unknown;
   grantorId:             number;
   projectId?:            number;
+  partnershipId?:        number | null;
   celebrante?:           OSCCelebrantePayload;
   executada?:            OSCExecutadaPayload;
   responsible?:          WorkPlanResponsiblePayload;

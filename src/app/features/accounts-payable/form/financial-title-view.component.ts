@@ -73,10 +73,10 @@ export class FinancialTitleViewComponent implements OnInit {
     this.http.get<any>(`${environment.apiUrl}/v1/purchases/contracts`, { params: new HttpParams().set('take', 500) })
       .pipe(map(r => (Array.isArray(r) ? r : r?.data ?? []) as any[]), catchError(() => of([] as any[])))
       .subscribe(rows => { this.nomes.contrato = new Map(rows.map(c => [Number(c.id), c] as [number, any])); tick(); });
-    if (!this.pagar) {
+    {
       this.http.get<any>(`${environment.apiUrl}/v1/partnerships`, { params: new HttpParams().set('take', 500) })
         .pipe(map(r => (Array.isArray(r) ? r : r?.data ?? []) as any[]), catchError(() => of([] as any[])))
-        .subscribe(rows => { this.nomes.termo = new Map(rows.map(t => [Number(t.id), [t.termNumber ?? t.number, t.title ?? t.name].filter(Boolean).join(' — ')] as [number, string])); tick(); });
+        .subscribe(rows => { this.nomes.termo = new Map(rows.map(t => [Number(t.id), [t.contractCode ?? t.termNumber ?? t.number, t.contractName ?? t.title ?? t.name].filter(Boolean).join(' — ')] as [number, string])); tick(); });
     }
   }
 

@@ -85,7 +85,13 @@ export interface PartnershipDetail {
   grantorId?:            number | null;
   entityId?:             number | null;
   responsibles?:         { type: string; name: string }[] | null;
-  payables?:             { installment: number; competency?: string | null; dueDate: string; value: number }[] | null;
+  payables?:             { installment: number; competency?: string | null; dueDate: string; value: number; received?: boolean; receivedDate?: string | null }[] | null;
+  receiptType?:          'Single' | 'Recurring' | null;   // Card #803
+  installmentsCount?:    number | null;
+  manualSchedule?:       boolean | null;
+  workPlans?:            { id: number; title: string; status: string; repassValue: number | null; globalValue: number | null; startDate: string | null; endDate: string | null }[] | null;
+  instruments?:          PartnershipInstrumentItem[] | null;
+  grantor?:              { legalName?: string | null } | null;
   annexes?:              { printDate?: string | null; deadlineDate?: string | null; validationType?: string | null }[] | null;
 }
 
@@ -101,6 +107,8 @@ export interface PartnershipPayablePayload {
   competency?: string;   // Competência do repasse (mês) — Swagger CreatePartnershipPayableDto
   dueDate:     string;
   value:       number;
+  received?:     boolean;        // Card #803
+  receivedDate?: string;         // Card #803: data de crédito
 }
 
 export interface PartnershipAnnexPayload {
@@ -162,6 +170,9 @@ export interface PartnershipPayload {
   responsibles:          PartnershipResponsiblePayload[];
   payables:              PartnershipPayablePayload[];
   annexes?:              PartnershipAnnexPayload[];
+  receiptType?:          'Single' | 'Recurring';   // Card #803
+  installmentsCount?:    number;
+  manualSchedule?:       boolean;
 }
 
 export type PartnershipUpdatePayload = Partial<PartnershipPayload>;
@@ -193,3 +204,40 @@ export const PARTNERSHIP_STATUS_CONFIG: Record<string, StatusConfig> = {
   Pending:  { label: 'Pendente', variant: 'neutral' },
   Inactive: { label: 'Inativo',  variant: 'danger'  },
 };
+
+
+// ── Card #803: instrumentos, recebimentos e lançamentos do termo ─────────────
+
+export interface PartnershipInstrumentItem {
+  id:          number;
+  type:        string;
+  date:        string;
+  object:      string | null;
+  newValue:    number | null;
+  newEndDate:  string | null;
+}
+
+export interface PartnershipReceivableItem {
+  id:           number;
+  competency:   string | null;
+  value:        number;
+  expectedDate: string;
+  receivedDate: string | null;
+  status:       'Recebido' | 'Previsto';
+}
+
+export interface PartnershipFinancialRow {
+  id:          number;
+  description: string | null;
+  counterpart: string | null;
+  dueDate:     string;
+  amount:      number;
+  settled:     number;
+  status:      string;
+}
+
+export interface PartnershipFinancial {
+  payables:    PartnershipFinancialRow[];
+  receivables: PartnershipFinancialRow[];
+  totals:      { payable: number; paid: number; receivable: number; received: number };
+}

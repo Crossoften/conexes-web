@@ -321,3 +321,5 @@
   &:disabled { opacity: .4; cursor: not-allowed; }
 }
 .pag-ellipsis { display: flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; color: var(--text-muted); font-size: 13px; }
+// Card #803: linhas do Dashboard abrem o plano.
+.tr--link { cursor: pointer; }

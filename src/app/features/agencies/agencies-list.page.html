@@ -15,7 +15,7 @@
     <div class="card-section filter-bar">
 
       <div class="search-wrap">
-        <input class="search" type="text" placeholder="Buscar por razão social"
+        <input class="search" type="text" placeholder="Buscar por razão social, sigla ou CNPJ"
           [value]="store.filters().search"
           (input)="onSearch($any($event.target).value)"
           aria-label="Buscar">
@@ -76,6 +76,7 @@
             <th class="th th--sortable" (click)="store.setSort('email')">
               E-mail <span class="sort-icon" [ngClass]="'sort--' + getSortState('email')"></span>
             </th>
+            <th class="th th--center" title="Termos/parcerias vinculados a este órgão">Instrumentos</th>
             <th class="th th--sortable" (click)="store.setSort('status')">
               Status <span class="sort-icon" [ngClass]="'sort--' + getSortState('status')"></span>
             </th>
@@ -87,19 +88,19 @@
           @if (store.loading()) {
             @for (i of [1,2,3,4,5]; track i) {
               <tr class="tr--skeleton">
-                <td colspan="8"><div class="skeleton"></div></td>
+                <td colspan="9"><div class="skeleton"></div></td>
               </tr>
             }
           } @else if (store.error()) {
             <tr>
-              <td class="td--empty" colspan="8">
+              <td class="td--empty" colspan="9">
                 <p class="empty-title">Erro ao carregar dados</p>
                 <span class="empty-desc">{{ store.error() }}</span>
               </td>
             </tr>
           } @else if (store.items().length === 0) {
             <tr>
-              <td class="td--empty" colspan="8">
+              <td class="td--empty" colspan="9">
                 <p class="empty-title">Nenhum registro encontrado</p>
                 <span class="empty-desc">Tente ajustar os filtros aplicados</span>
               </td>
@@ -120,6 +121,7 @@
                 <td class="td td--mono">{{ item.cnpj }}</td>
                 <td class="td">{{ item.managingOrgan || '—' }}</td>
                 <td class="td">{{ item.email || '—' }}</td>
+                <td class="td th--center">{{ item._count?.partnerships ?? 0 }}</td>
                 <td class="td">
                   <span class="badge badge--{{ statusVariant(item.status) }}">{{ statusLabel(item.status) }}</span>
                 </td>

@@ -121,6 +121,13 @@ export class WorkPlansPage implements OnInit {
   }
 
   private searchTimer: ReturnType<typeof setTimeout> | null = null;
+  private dashTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Card #803: o "Buscar" dos quadros do Dashboard passou a filtrar. */
+  onDashSearch(box: 'proposals' | 'plans', value: string): void {
+    if (this.dashTimer) clearTimeout(this.dashTimer);
+    this.dashTimer = setTimeout(() => this.store.setDashboardSearch(box, value.trim()), 400);
+  }
 
   onSearch(value: string): void {
     if (this.searchTimer) clearTimeout(this.searchTimer);

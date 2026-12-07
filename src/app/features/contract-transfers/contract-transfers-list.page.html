@@ -85,7 +85,7 @@
               <td class="td td--check"><label class="checkbox"><input type="checkbox" class="checkbox__input" [checked]="store.selectedIds().has(item.id)" (change)="store.toggleRow(item.id)"><span class="checkbox__box"></span></label></td>
               
               <td class="td td--expand">
-                <button class="expand-btn" [class.expand-btn--open]="store.expandedIds().has(item.id)" (click)="store.toggleExpand(item.id)">
+                <button class="expand-btn" [class.expand-btn--open]="store.expandedIds().has(item.id)" (click)="toggleExpand(item.id)">
                   @if (store.expandedIds().has(item.id)) {
                     <svg viewBox="0 0 16 16" fill="none" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M5 8h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                   } @else {
@@ -118,15 +118,15 @@
                           <svg viewBox="0 0 20 20" fill="none" width="15" height="15"><path d="M4 5h12M6 5V3c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v2M7 5v12c0 1.1.9 2 2 2h2c1.1 0 2-.9 2-2V5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
                           Excluir contrato
                         </button>
-                        <button class="menu-item" (click)="onComingSoon('Adicionar novo instrumento')">
+                        <button class="menu-item" (click)="onAddInstrument(item)">
                           <svg viewBox="0 0 20 20" fill="none" width="15" height="15"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                           Adicionar novo instrumento
                         </button>
-                        <button class="menu-item" (click)="onComingSoon('Integrar com o financeiro')">
+                        <button class="menu-item" (click)="onFinancial(item)">
                           <svg viewBox="0 0 20 20" fill="none" width="15" height="15"><path d="M3 6h14M3 10h14M3 14h9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
                           Integrar com o financeiro
                         </button>
-                        <button class="menu-item" (click)="onComingSoon('Visualizar recebimentos')">
+                        <button class="menu-item" (click)="onViewReceivables(item)">
                           <svg viewBox="0 0 20 20" fill="none" width="15" height="15"><path d="M1 10s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
                           Visualizar recebimentos
                         </button>
@@ -141,7 +141,60 @@
               <tr class="tr-expand-panel">
                 <td colspan="11" class="td-expand-panel">
                   <div class="expand-table-wrap">
-                    <p style="padding: 16px; font-size: 13px; color: var(--text-muted);">Conteúdo detalhado do contrato...</p>
+                    <!-- Card #803: antes a faixa mostrava só o texto fixo "Conteúdo detalhado do contrato...". -->
+                    @switch (detailState(item.id)) {
+                      @case ('loading') { <p class="xp-muted">Carregando…</p> }
+                      @case ('error')   { <p class="xp-muted">Não foi possível carregar o detalhe do termo.</p> }
+                      @case ('ok') {
+                        @if (detailOf(item.id); as d) {
+                          <div class="xp">
+                            <div class="xp__facts">
+                              <div><span>Concedente</span><strong>{{ d.grantor?.legalName || '—' }}</strong></div>
+                              <div><span>Vigência</span><strong>{{ dateBR(d.startDate) }} a {{ dateBR(d.endDate) }}</strong></div>
+                              <div><span>Gestor da parceria</span><strong>{{ d.manager || '—' }}</strong></div>
+                              <div><span>Processo administrativo</span><strong>{{ d.adminProcessNumber || '—' }}</strong></div>
+                            </div>
+
+                            <div class="xp__col">
+                              <h4>Cronograma de repasses</h4>
+                              @if (d.payables?.length) {
+                                <table class="xp__table">
+                                  <thead><tr><th>Parcela</th><th>Previsto para</th><th class="num">Valor</th><th>Situação</th></tr></thead>
+                                  <tbody>
+                                    @for (p of d.payables; track $index) {
+                                      <tr><td>{{ p.installment }}</td><td>{{ dateBR(p.dueDate) }}</td><td class="num">{{ brl(p.value) }}</td>
+                                        <td>{{ p.received ? 'Recebido em ' + dateBR(p.receivedDate) : 'Previsto' }}</td></tr>
+                                    }
+                                  </tbody>
+                                </table>
+                              } @else { <p class="xp-muted">Sem parcelas cadastradas.</p> }
+                            </div>
+
+                            <div class="xp__col">
+                              <h4>Planos de trabalho do termo</h4>
+                              @if (d.workPlans?.length) {
+                                <ul class="xp__list">
+                                  @for (w of d.workPlans; track w.id) {
+                                    <li><a [routerLink]="['/work-plans', w.id, 'view']">{{ w.title }}</a>
+                                      <span class="xp__tag">{{ planStatus[w.status]?.label || w.status }}</span></li>
+                                  }
+                                </ul>
+                              } @else { <p class="xp-muted">Nenhum plano vinculado a este termo.</p> }
+                              <button type="button" class="btn-outline btn-pill xp__btn" (click)="newPlanFor(item.id)">+ Novo plano para este termo</button>
+
+                              <h4>Instrumentos (aditamentos e apostilamentos)</h4>
+                              @if (d.instruments?.length) {
+                                <ul class="xp__list">
+                                  @for (i of d.instruments; track i.id) {
+                                    <li>{{ i.type }} · {{ dateBR(i.date) }}@if (i.newValue != null) { · novo valor {{ brl(i.newValue) }} }@if (i.newEndDate) { · nova vigência até {{ dateBR(i.newEndDate) }} }</li>
+                                  }
+                                </ul>
+                              } @else { <p class="xp-muted">Nenhum instrumento registrado.</p> }
+                            </div>
+                          </div>
+                        }
+                      }
+                    }
                   </div>
                 </td>
               </tr>
@@ -168,6 +221,98 @@
       </div>
     </div>
   </div>
+
+  <!-- Card #803: modais das opções do menu (antes só mostravam "em desenvolvimento no back-end") -->
+  @if (modal(); as m) {
+    <div class="xm-backdrop" (click)="closeModal()">
+      <div class="xm" (click)="$event.stopPropagation()" role="dialog" aria-modal="true">
+        <div class="xm__head">
+          <div>
+            <h3>
+              @switch (m.kind) {
+                @case ('instrument')  { Instrumentos do termo }
+                @case ('receivables') { Recebimentos do termo }
+                @case ('financial')   { Lançamentos do financeiro vinculados ao termo }
+              }
+            </h3>
+            <p>{{ m.title }}</p>
+          </div>
+          <button type="button" class="xm__close" (click)="closeModal()" aria-label="Fechar">×</button>
+        </div>
+
+        <div class="xm__body">
+          @if (modalLoading()) { <p class="xp-muted">Carregando…</p> }
+
+          @if (m.kind === 'instrument') {
+            <div class="xm__form">
+              <label>Tipo<span class="req">*</span>
+                <select class="input" [(ngModel)]="instrumentForm.type">
+                  <option>Aditamento</option><option>Apostilamento</option><option>Termo aditivo de prazo</option><option>Termo aditivo de valor</option><option>Outro</option>
+                </select></label>
+              <label>Data<span class="req">*</span><input class="input" type="date" [(ngModel)]="instrumentForm.date"></label>
+              <label>Novo valor do termo<input class="input" type="text" placeholder="R$ 0,00" [(ngModel)]="instrumentForm.newValue"></label>
+              <label>Nova data de término<input class="input" type="date" [(ngModel)]="instrumentForm.newEndDate"></label>
+              <label class="xm__wide">Objeto / descrição<textarea class="input" rows="2" [(ngModel)]="instrumentForm.object"></textarea></label>
+              <div class="xm__wide xm__actions"><button type="button" class="btn-solid" [disabled]="modalLoading()" (click)="saveInstrument()">Adicionar instrumento</button></div>
+            </div>
+            <table class="xp__table">
+              <thead><tr><th>Tipo</th><th>Data</th><th class="num">Novo valor</th><th>Nova vigência</th><th>Objeto</th><th></th></tr></thead>
+              <tbody>
+                @for (i of instruments(); track i.id) {
+                  <tr><td>{{ i.type }}</td><td>{{ dateBR(i.date) }}</td><td class="num">{{ i.newValue != null ? brl(i.newValue) : '—' }}</td>
+                    <td>{{ dateBR(i.newEndDate) }}</td><td>{{ i.object || '—' }}</td>
+                    <td><button type="button" class="icon-btn" title="Remover" (click)="removeInstrument(i.id)">×</button></td></tr>
+                } @empty { <tr><td colspan="6" class="xp-muted">Nenhum instrumento registrado.</td></tr> }
+              </tbody>
+            </table>
+          }
+
+          @if (m.kind === 'receivables') {
+            <table class="xp__table">
+              <thead><tr><th>Competência</th><th>Previsto para</th><th class="num">Valor</th><th>Recebido em</th><th>Situação</th></tr></thead>
+              <tbody>
+                @for (r of receivables(); track r.id) {
+                  <tr><td>{{ r.competency || '—' }}</td><td>{{ dateBR(r.expectedDate) }}</td><td class="num">{{ brl(r.value) }}</td>
+                    <td>{{ dateBR(r.receivedDate) }}</td><td>{{ r.status }}</td></tr>
+                } @empty { <tr><td colspan="5" class="xp-muted">Sem parcelas no cronograma de repasses.</td></tr> }
+              </tbody>
+            </table>
+            <p class="xp-muted">A data de crédito de cada parcela é informada no cronograma de repasses do termo (Editar › Cronograma de repasses).</p>
+          }
+
+          @if (m.kind === 'financial' && financial(); as f) {
+            <div class="xp__facts">
+              <div><span>A pagar (termo)</span><strong>{{ brl(f.totals.payable) }}</strong></div>
+              <div><span>Pago</span><strong>{{ brl(f.totals.paid) }}</strong></div>
+              <div><span>A receber (termo)</span><strong>{{ brl(f.totals.receivable) }}</strong></div>
+              <div><span>Recebido</span><strong>{{ brl(f.totals.received) }}</strong></div>
+            </div>
+            <h4>Contas a pagar</h4>
+            <table class="xp__table">
+              <thead><tr><th>Cód</th><th>Descrição</th><th>Fornecedor</th><th>Vencimento</th><th class="num">Valor</th><th class="num">Pago</th><th>Situação</th></tr></thead>
+              <tbody>
+                @for (r of f.payables; track r.id) {
+                  <tr><td>#{{ r.id }}</td><td>{{ r.description || '—' }}</td><td>{{ r.counterpart || '—' }}</td><td>{{ dateBR(r.dueDate) }}</td>
+                    <td class="num">{{ brl(r.amount) }}</td><td class="num">{{ brl(r.settled) }}</td><td>{{ finStatus(r.status) }}</td></tr>
+                } @empty { <tr><td colspan="7" class="xp-muted">Nenhuma conta a pagar vinculada a este termo.</td></tr> }
+              </tbody>
+            </table>
+            <h4>Contas a receber</h4>
+            <table class="xp__table">
+              <thead><tr><th>Cód</th><th>Descrição</th><th>Cliente</th><th>Vencimento</th><th class="num">Valor</th><th class="num">Recebido</th><th>Situação</th></tr></thead>
+              <tbody>
+                @for (r of f.receivables; track r.id) {
+                  <tr><td>#{{ r.id }}</td><td>{{ r.description || '—' }}</td><td>{{ r.counterpart || '—' }}</td><td>{{ dateBR(r.dueDate) }}</td>
+                    <td class="num">{{ brl(r.amount) }}</td><td class="num">{{ brl(r.settled) }}</td><td>{{ finStatus(r.status) }}</td></tr>
+                } @empty { <tr><td colspan="7" class="xp-muted">Nenhuma conta a receber vinculada a este termo.</td></tr> }
+              </tbody>
+            </table>
+            <p class="xp-muted">Para vincular um lançamento, escolha o termo no campo "Termo / parceria" da conta a pagar ou a receber.</p>
+          }
+        </div>
+      </div>
+    </div>
+  }
 
   @if (openMenuId() !== null) {
     <div class="menu-backdrop" (click)="closeMenu()"></div>

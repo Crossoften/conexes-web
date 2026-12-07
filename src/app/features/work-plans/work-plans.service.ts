@@ -1,7 +1,7 @@
 // src/app/features/work-plans/work-plans.service.ts
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, map } from 'rxjs';
+import { Observable, map, of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { Page } from '../../shared/models/list-page.model';
 import { RawListEnvelope, toPage } from '../../shared/utils/to-page';
@@ -14,6 +14,7 @@ import {
   WorkPlanDetail,
   CreateWorkPlanPayload,
   WorkPlanStatus,
+  WorkPlanPartnershipRef,
 } from './work-plans.model';
 
 export interface WorkPlanListParams {
@@ -81,12 +82,51 @@ export class WorkPlansService {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 
-  exportExcel(): Observable<Blob> {
-    return this.http.get(`${this.base}/export/excel`, { responseType: 'blob' });
+  exportExcel(filters: { title?: string; status?: string; partnershipId?: number } = {}): Observable<Blob> {
+    let params = new HttpParams();
+    if (filters.title)         params = params.set('title', filters.title);
+    if (filters.status)        params = params.set('status', filters.status);
+    if (filters.partnershipId) params = params.set('partnershipId', String(filters.partnershipId));
+    return this.http.get(`${this.base}/export/excel`, { params, responseType: 'blob' });
   }
 
-  getDashboard(): Observable<WorkPlanDashboard> {
-    return this.http.get<RawDashboard>(`${this.base}/dashboard`).pipe(map(raw => this.toDashboard(raw)));
+  getDashboard(search: { proposals?: string; plans?: string } = {}): Observable<WorkPlanDashboard> {
+    let params = new HttpParams();
+    if (search.proposals) params = params.set('proposals', search.proposals);
+    if (search.plans)     params = params.set('plans', search.plans);
+    return this.http.get<RawDashboard>(`${this.base}/dashboard`, { params }).pipe(map(raw => this.toDashboard(raw)));
+  }
+
+  /** Card #803: instrumentos (termos/parcerias) para vincular o plano. */
+  getPartnershipsLookup(): Observable<WorkPlanPartnershipRef[]> {
+    const params = new HttpParams().set('take', '500');
+    return this.http
+      .get<RawListEnvelope<Record<string, unknown>> | Record<string, unknown>[]>(`${environment.apiUrl}/v1/partnerships`, { params })
+      .pipe(map(res => {
+        const rows = Array.isArray(res) ? res : res.data ?? [];
+        return rows.map(r => ({
+          id:        Number(r['id']),
+          title:     String(r['contractName'] ?? r['title'] ?? `Termo #${r['id']}`),
+          code:      (r['contractCode'] as string) ?? null,
+          grantor:   (r['grantor'] as string) ?? null,
+          object:    (r['description'] as string) ?? null,
+          startDate: (r['startDate'] as string) ?? null,
+          endDate:   (r['endDate'] as string) ?? null,
+        }));
+      }));
+  }
+
+  /** Card #803: dados da organização (Minha Organização) para o bloco da OSC celebrante. */
+  getOrganization(): Observable<Record<string, unknown> | null> {
+    const params = new HttpParams().set('take', '1');
+    return this.http
+      .get<RawListEnvelope<Record<string, unknown>> | Record<string, unknown>[]>(`${environment.apiUrl}/v1/institutional/entities`, { params })
+      .pipe(
+        map(res => (Array.isArray(res) ? res : res.data ?? [])[0] ?? null),
+        switchMap(first => first?.['id'] != null
+          ? this.http.get<Record<string, unknown>>(`${environment.apiUrl}/v1/institutional/entities/${first['id']}`)
+          : of(null)),
+      );
   }
 
   /**

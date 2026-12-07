@@ -8,7 +8,7 @@
     
     <div class="card-header">
       <h2 class="card-title">{{ viewMode() ? 'Visualizar parceria' : (partnershipId() ? 'Editar parceria' : 'Nova parceria') }}</h2>
-      <p class="card-subtitle">Preencha todas as informações necessárias.</p>
+      @if (!viewMode()) { <p class="card-subtitle">Preencha todas as informações necessárias.</p> }
     </div>
 
     <div class="card-body">
@@ -206,6 +206,7 @@
                 <span>Competência</span>
                 <span>Data prevista para repasse</span>
                 <span>Valor previsto</span>
+                <span>Recebido em</span>
                 <span></span>
               </div>
               @for (row of payables.controls; track row) {
@@ -225,6 +226,10 @@
                   </div>
                   <div class="form-group">
                     <input type="text" class="form-control" placeholder="R$ 0,00" formControlName="value">
+                  </div>
+                  <div class="form-group">
+                    <!-- Card #803: data de crédito; marca a parcela como recebida. -->
+                    <input type="date" class="form-control" formControlName="receivedDate" title="Data de crédito do repasse">
                   </div>
                   <button type="button" class="icon-btn icon-btn--danger schedule-remove" title="Remover competência" (click)="removePayable($index)" [disabled]="payables.length === 1" [hidden]="viewMode()">
                     <svg viewBox="0 0 20 20" fill="none" width="16" height="16"><path d="M4 5h12M6 5V3c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v2M7 5v12c0 1.1.9 2 2 2h2c1.1 0 2-.9 2-2V5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>

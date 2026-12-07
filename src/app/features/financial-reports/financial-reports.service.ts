@@ -19,6 +19,8 @@ export interface ReportRow {
   date:   string;
   status: string;
   value:  number;
+  /** Card #803: quanto já foi pago/recebido do título (baixa parcial inclusive). */
+  settled: number;
 }
 
 export interface ReportData {
@@ -41,8 +43,13 @@ export class FinancialReportsService {
     });
   }
 
-  exportPayables():    Observable<Blob> { return this.blob(`${this.api}/accounts-payable/export/excel`); }
-  exportReceivables(): Observable<Blob> { return this.blob(`${this.api}/accounts-receivable/export/excel`); }
+  // Card #803: as planilhas levam o período e o status da tela (antes saía a base inteira).
+  exportPayables(filters: ReportFilters = {}):    Observable<Blob> {
+    return this.blob(`${this.api}/accounts-payable/export/excel?${this.qs({ status: filters.status, startDate: filters.startDate, endDate: filters.endDate })}`);
+  }
+  exportReceivables(filters: ReportFilters = {}): Observable<Blob> {
+    return this.blob(`${this.api}/accounts-receivable/export/excel?${this.qs({ status: filters.status, startDate: filters.startDate, endDate: filters.endDate })}`);
+  }
 
   private rows(url: string, kind: 'AP' | 'AR'): Observable<ReportRow[]> {
     return this.http.get<any>(url).pipe(
@@ -53,9 +60,12 @@ export class FinancialReportsService {
           kind,
           kindLabel: kind === 'AP' ? 'A pagar' : 'A receber',
           party: r.stakeholder?.name ?? r.stakeholder?.tradeName ?? '—',
-          date: kind === 'AP' ? (r.dueDate ?? r.competencyDate ?? r.issueDate) : (r.issueDate ?? r.dueDate),
+          // Card #803: o servidor filtra o período pelo VENCIMENTO nas duas pontas; a coluna
+          // Data das contas a receber mostrava a emissão.
+          date: r.dueDate ?? r.competencyDate ?? r.issueDate,
           status: r.status ?? '—',
           value: Number(r.netAmount ?? r.amount ?? r.grossAmount) || 0,
+          settled: Number(kind === 'AP' ? r.amountPaid : r.amountReceived) || 0,
         }));
       }),
       catchError(() => of([])),

@@ -283,11 +283,15 @@ export class FinancialTitleFormComponent implements OnInit {
           sublabel: `Pedido ${o.orderCode ?? 'PED-' + String(o.id).padStart(4, '0')} · ${this.brl(o.totalValue ?? 0)}${o.createdAt ? ' · ' + this.dataBR(o.createdAt) : ''}`,
         })));
       });
-    } else {
-      lista('/v1/partnerships').subscribe(rows => this.termos.set(rows.map(t => ({
-        id: Number(t.id), name: [t.termNumber ?? t.number, t.title ?? t.name].filter(Boolean).join(' — ') || `Termo #${t.id}`,
-      }))));
     }
+    // Card #803: o termo também na conta a pagar — é por ele que a prestação de contas
+    // carrega as despesas do termo (antes só a conta a receber tinha o campo, e o
+    // processo de prestação nascia sem itens). A lista de parcerias devolve o nome em
+    // `contractName`/`contractCode`; antes a opção caía em "Termo #N".
+    lista('/v1/partnerships').subscribe(rows => this.termos.set(rows.map(t => ({
+      id: Number(t.id),
+      name: [t.contractCode ?? t.termNumber ?? t.number, t.contractName ?? t.title ?? t.name].filter(Boolean).join(' — ') || `Termo #${t.id}`,
+    }))));
     this.apSvc.getBankAccounts().subscribe({ next: v => this.contas.set(v), error: () => this.contas.set([]) });
     this.lookups.getProductsServicesLookup().subscribe({
       next: v => this.servicos.set((v as any[]).filter(x => !x.type || String(x.type).toLowerCase().startsWith('serv')).map(x => ({ id: x.id, name: x.name }))),
@@ -475,6 +479,7 @@ export class FinancialTitleFormComponent implements OnInit {
         grossAmount: this.bruto(), netAmount: this.liquido(),
         orderCode: v.pedido ? (this.codigoDoPedido.get(Number(v.pedido)) ?? undefined) : undefined,
         orderId: id(v.pedido), contractId: id(v.contrato), serviceId: id(v.servico),
+        partnershipId: id(v.termo) ?? (this.editandoId() ? null : undefined),
         paymentMeans: v.meio || undefined, paymentMethod: v.meio === 'Internet banking' && v.tipoPagamento ? v.tipoPagamento : undefined,
         bankAccountId: id(v.conta), barcode: v.codigoBarras || undefined, ourNumber: v.nossoNumero || undefined,
         manualTaxEdit: !!v.edicaoManual, observation: v.observacoes || undefined,
@@ -487,7 +492,7 @@ export class FinancialTitleFormComponent implements OnInit {
         revenueType: v.tipo || undefined, entryKind: v.tipoLancamento, type: v.tipoDocumento, document: v.numeroDocumento || undefined,
         competencyDate: v.competencia, issueDate: v.dataEmissao, dueDate: v.vencimento,
         amount: this.bruto(), netAmount: this.liquido(),
-        contractId: id(v.contrato), serviceId: id(v.servico), partnershipId: id(v.termo), status: v.situacao || 'Open',
+        contractId: id(v.contrato), serviceId: id(v.servico), partnershipId: id(v.termo) ?? (this.editandoId() ? null : undefined), status: v.situacao || 'Open',
         paymentMeans: v.meio || undefined, receiptMethod: v.tipoPagamento || undefined,
         receivingBankAccountId: id(v.conta), barcode: v.codigoBarras || undefined, ourNumber: v.nossoNumero || undefined,
         manualTaxEdit: !!v.edicaoManual, observation: v.observacoes || undefined,

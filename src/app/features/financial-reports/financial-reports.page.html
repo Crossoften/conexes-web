@@ -10,7 +10,7 @@
   <div class="filters">
     <!-- Card #768 (item 68): o período num campo só, com as opções e o calendário. -->
     <div class="filters__field">
-      <label>Período (vencimento/emissão)</label>
+      <label>Período (vencimento)</label>
       <app-period-field [start]="startDate" [end]="endDate" (periodChange)="startDate = $event.start; endDate = $event.end"></app-period-field>
     </div>
     <div class="filters__field">
@@ -26,7 +26,7 @@
       <button class="btn btn--ghost" (click)="clear()">Limpar</button>
     </div>
   </div>
-  <p class="reports__hint">A data filtra o <strong>vencimento</strong> nas contas a pagar e a <strong>emissão</strong> nas contas a receber.</p>
+  <p class="reports__hint">A data filtra o <strong>vencimento</strong> nas contas a pagar e a receber. As planilhas levam o período e o status escolhidos.</p>
 
   <!-- Totais -->
   <div class="cards">

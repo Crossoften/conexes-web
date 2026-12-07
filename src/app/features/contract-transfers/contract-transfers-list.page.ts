@@ -3,7 +3,14 @@ import { Component, inject, computed, signal, OnInit } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { ContractTransfersStore } from './contract-transfers.store';
-import { PartnershipRow, PartnershipStatus } from './contract-transfers.model';
+import {
+  PartnershipRow, PartnershipStatus, PartnershipDetail, PartnershipInstrumentItem,
+  PartnershipReceivableItem, PartnershipFinancial,
+} from './contract-transfers.model';
+import { ContractTransfersService } from './contract-transfers.service';
+import { FormsModule } from '@angular/forms';
+import { formatBRL } from '../../shared/utils/format';
+import { WORK_PLAN_STATUS_CONFIG } from '../work-plans/work-plans.model';
 import { AuthService } from '../../core/auth/auth.service';
 import { NotificationService } from '../../shared/services/notification.service';
 
@@ -14,7 +21,7 @@ const DELETE_ROLES = ['Master', 'Admin'];
 @Component({
   selector: 'app-contract-transfers-list',
   standalone: true,
-  imports: [NgClass, RouterLink],
+  imports: [NgClass, RouterLink, FormsModule],
   providers: [ContractTransfersStore],
   templateUrl: './contract-transfers-list.page.html',
   styleUrl: './contract-transfers-list.page.scss',
@@ -24,6 +31,119 @@ export class ContractTransfersListPage implements OnInit {
   private  router = inject(Router);
   private  auth   = inject(AuthService);
   private  notify = inject(NotificationService);
+  private  svc    = inject(ContractTransfersService);
+
+  // ── Card #803: faixa "+" (detalhe do termo) ──────────────────────────────────
+  readonly details = signal<Record<number, PartnershipDetail | 'loading' | 'error'>>({});
+  readonly planStatus = WORK_PLAN_STATUS_CONFIG;
+
+  toggleExpand(id: number): void {
+    this.store.toggleExpand(id);
+    if (this.store.expandedIds().has(id) && !this.details()[id]) {
+      this.details.update(d => ({ ...d, [id]: 'loading' }));
+      this.svc.getById(id).subscribe({
+        next: det => this.details.update(d => ({ ...d, [id]: det })),
+        error: () => this.details.update(d => ({ ...d, [id]: 'error' })),
+      });
+    }
+  }
+
+  detailOf(id: number): PartnershipDetail | null {
+    const d = this.details()[id];
+    return d && typeof d === 'object' ? d : null;
+  }
+  detailState(id: number): 'loading' | 'error' | 'ok' | null {
+    const d = this.details()[id];
+    return !d ? null : typeof d === 'object' ? 'ok' : d;
+  }
+
+  brl(v: number | null | undefined): string { return formatBRL(v ?? 0); }
+  dateBR(s: string | null | undefined): string {
+    if (!s) return '—';
+    const [y, m, d] = String(s).slice(0, 10).split('-');
+    return d && m && y ? `${d}/${m}/${y}` : '—';
+  }
+
+  newPlanFor(id: number): void {
+    this.router.navigate(['/work-plans/new'], { queryParams: { partnershipId: id } });
+  }
+
+  // ── Card #803: modais das opções do menu ─────────────────────────────────────
+  readonly modal = signal<{ kind: 'instrument' | 'receivables' | 'financial'; id: number; title: string } | null>(null);
+  readonly instruments = signal<PartnershipInstrumentItem[]>([]);
+  readonly receivables = signal<PartnershipReceivableItem[]>([]);
+  readonly financial = signal<PartnershipFinancial | null>(null);
+  readonly modalLoading = signal(false);
+  instrumentForm = { type: 'Aditamento', date: '', object: '', newValue: '', newEndDate: '' };
+
+  private openModal(kind: 'instrument' | 'receivables' | 'financial', row: PartnershipRow): void {
+    this.closeMenu();
+    this.modal.set({ kind, id: row.id, title: [row.contractCode !== '—' ? row.contractCode : '', row.contractName].filter(Boolean).join(' — ') });
+    this.modalLoading.set(true);
+    if (kind === 'instrument') {
+      this.instrumentForm = { type: 'Aditamento', date: '', object: '', newValue: '', newEndDate: '' };
+      this.svc.getInstruments(row.id).subscribe({ next: v => { this.instruments.set(v); this.modalLoading.set(false); }, error: () => this.modalError() });
+    } else if (kind === 'receivables') {
+      this.svc.getReceivables(row.id).subscribe({ next: v => { this.receivables.set(v); this.modalLoading.set(false); }, error: () => this.modalError() });
+    } else {
+      this.financial.set(null);
+      this.svc.getFinancial(row.id).subscribe({ next: v => { this.financial.set(v); this.modalLoading.set(false); }, error: () => this.modalError() });
+    }
+  }
+  private modalError(): void {
+    this.modalLoading.set(false);
+    this.notify.error('Não foi possível carregar as informações do termo.');
+  }
+  closeModal(): void { this.modal.set(null); }
+
+  onAddInstrument(row: PartnershipRow): void        { this.openModal('instrument', row); }
+  onViewReceivables(row: PartnershipRow): void     { this.openModal('receivables', row); }
+  onFinancial(row: PartnershipRow): void           { this.openModal('financial', row); }
+
+  saveInstrument(): void {
+    const m = this.modal();
+    if (!m) return;
+    const f = this.instrumentForm;
+    if (!f.type || !f.date) { this.notify.error('Informe o tipo e a data do instrumento.'); return; }
+    const value = f.newValue ? Number(String(f.newValue).replace(/[^\d,-]/g, '').replace(',', '.')) : undefined;
+    this.modalLoading.set(true);
+    this.svc.addInstrument(m.id, {
+      type: f.type,
+      date: new Date(f.date + 'T00:00:00Z').toISOString(),
+      object: f.object || undefined,
+      newValue: value != null && !Number.isNaN(value) ? value : undefined,
+      newEndDate: f.newEndDate ? new Date(f.newEndDate + 'T00:00:00Z').toISOString() : undefined,
+    }).subscribe({
+      next: () => {
+        this.notify.success('Instrumento adicionado ao termo.');
+        this.instrumentForm = { type: 'Aditamento', date: '', object: '', newValue: '', newEndDate: '' };
+        this.details.update(d => { const n = { ...d }; delete n[m.id]; return n; });
+        this.svc.getInstruments(m.id).subscribe({ next: v => { this.instruments.set(v); this.modalLoading.set(false); }, error: () => this.modalError() });
+      },
+      error: err => {
+        this.modalLoading.set(false);
+        const raw = err?.error?.message ?? 'Erro ao adicionar o instrumento.';
+        this.notify.error(Array.isArray(raw) ? raw.join(', ') : raw);
+      },
+    });
+  }
+
+  removeInstrument(instrumentId: number): void {
+    const m = this.modal();
+    if (!m || !window.confirm('Remover este instrumento do termo?')) return;
+    this.svc.deleteInstrument(m.id, instrumentId).subscribe({
+      next: () => { this.instruments.update(list => list.filter(i => i.id !== instrumentId)); this.notify.success('Instrumento removido.'); },
+      error: () => this.notify.error('Erro ao remover o instrumento.'),
+    });
+  }
+
+  finStatus(code: string): string {
+    const map: Record<string, string> = {
+      Open: 'Em aberto', PartiallyPaid: 'Parcial', Paid: 'Liquidado', Cancelled: 'Cancelado', Reconciled: 'Conciliado',
+      UnderReview: 'Em análise', Returned: 'Devolvido', Renegotiated: 'Renegociado',
+    };
+    return map[code] ?? code;
+  }
 
   /** Menu de opções (⋯) aberto para qual linha. */
   readonly openMenuId = signal<number | null>(null);
@@ -62,11 +182,6 @@ export class ContractTransfersListPage implements OnInit {
     this.store.delete(id);
   }
 
-  /** Ações P2 ainda sem endpoint no back (instrumentos / financeiro / recebimentos). */
-  onComingSoon(label: string): void {
-    this.closeMenu();
-    this.notify.error(`"${label}" ainda não está disponível — em desenvolvimento no back-end.`);
-  }
 
   readonly statusOptions: { label: string; value: PartnershipStatus | '' }[] = [
     { label: 'Selecione o status', value: ''         },

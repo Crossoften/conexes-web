@@ -1,5 +1,5 @@
 // src/app/features/agencies/new/agency-new.page.ts
-import { Component, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, FormGroup, FormArray, Validators } from '@angular/forms';
 import { NgClass } from '@angular/common';
@@ -16,7 +16,7 @@ import { UploadService } from '../../../shared/services/upload.service';
   templateUrl: './agency-new.page.html',
   styleUrl: './agency-new.page.scss',
 })
-export class AgencyNewPage {
+export class AgencyNewPage implements OnInit {
   private fb     = inject(FormBuilder);
   private router = inject(Router);
   private svc    = inject(AgenciesService);
@@ -173,8 +173,35 @@ export class AgencyNewPage {
 
   // ── Handlers ─────────────────────────────────────────────────────────────
 
+  private static readonly DRAFT_KEY = 'agency_draft';
+
+  /** Card #803: o rascunho era guardado e nenhuma tela o recuperava. */
+  ngOnInit(): void {
+    let raw: string | null = null;
+    try { raw = localStorage.getItem(AgencyNewPage.DRAFT_KEY); } catch { raw = null; }
+    if (!raw) return;
+    try {
+      const draft = JSON.parse(raw) as Record<string, unknown>;
+      const staffRows = Array.isArray(draft['staff']) ? draft['staff'] as Record<string, unknown>[] : [];
+      staffRows.forEach(() => this.staff.push(this.newStaff()));
+      this.form.patchValue(draft);
+      this.notify.success('Rascunho recuperado: o formulário voltou como você deixou.');
+    } catch {
+      try { localStorage.removeItem(AgencyNewPage.DRAFT_KEY); } catch { /* sem armazenamento */ }
+    }
+  }
+
   onSaveDraft(): void {
-    localStorage.setItem('agency_draft', JSON.stringify(this.form.value));
+    try {
+      localStorage.setItem(AgencyNewPage.DRAFT_KEY, JSON.stringify(this.form.value));
+      this.notify.success('Rascunho salvo neste navegador. Ele volta preenchido na próxima vez que abrir "Novo órgão".');
+    } catch {
+      this.notify.error('Não foi possível salvar o rascunho neste navegador.');
+    }
+  }
+
+  private clearDraft(): void {
+    try { localStorage.removeItem(AgencyNewPage.DRAFT_KEY); } catch { /* sem armazenamento */ }
   }
 
   onSubmit(): void {
@@ -222,6 +249,7 @@ export class AgencyNewPage {
     this.svc.create(payload).subscribe({
       next: () => {
         this.loading.set(false);
+        this.clearDraft();
         this.notify.success('Órgão cadastrado com sucesso.');
         this.router.navigate(['/agencies']);
       },

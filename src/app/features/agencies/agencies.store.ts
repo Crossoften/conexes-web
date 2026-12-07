@@ -74,7 +74,8 @@ export class AgenciesStore {
     this.svc.getAll({
       legalName: search || undefined,
       status:    status || undefined,
-      skip:      (page - 1) * pageSize,
+      // Card #803: o servidor lê `skip` como número da página (não deslocamento).
+      skip:      page,
       take:      pageSize,
     }).subscribe({
       next: page => this.state.update(s => ({
@@ -224,7 +225,9 @@ export class AgenciesStore {
   // ── Export ────────────────────────────────────────────────────────────────
 
   exportExcel(): void {
-    this.svc.exportExcel().subscribe({
+    // Card #803: a planilha leva a busca e a situação da tela.
+    const { search, status } = this.state().filters;
+    this.svc.exportExcel({ legalName: search || undefined, status: status || undefined }).subscribe({
       next: blob => {
         const url  = URL.createObjectURL(blob);
         const link = document.createElement('a');

@@ -15,6 +15,7 @@
           <tr>
             <th class="th">Cód</th>
             <th class="th">Título</th>
+            <th class="th">Termo</th>
             <th class="th th--center">Itens</th>
             <th class="th th--center">Validados</th>
             <th class="th th--center">Pendentes</th>
@@ -27,6 +28,7 @@
             <tr class="tr" (click)="open(p.id)">
               <td class="td td--mono">#{{ p.id }}</td>
               <td class="td td--name">{{ p.title }}</td>
+              <td class="td">{{ p.partnership ? (p.partnership.termNumber ? p.partnership.termNumber + ' — ' : '') + p.partnership.title : '—' }}</td>
               <td class="td td--center">{{ p.itemsTotal }}</td>
               <td class="td td--center">{{ p.itemsValidated }}</td>
               <td class="td td--center">{{ p.itemsPending }}</td>
@@ -41,10 +43,10 @@
             </tr>
           }
           @if (!loading() && items().length === 0) {
-            <tr class="tr"><td class="td" colspan="7" style="text-align:center; padding:32px; color: var(--text-secondary);">Nenhuma prestação de contas criada. Clique em “Nova prestação”.</td></tr>
+            <tr class="tr"><td class="td" colspan="8" style="text-align:center; padding:32px; color: var(--text-secondary);">Nenhuma prestação de contas criada. Clique em “Nova prestação”.</td></tr>
           }
           @if (loading()) {
-            <tr class="tr"><td class="td" colspan="7" style="text-align:center; padding:32px; color: var(--text-secondary);">Carregando…</td></tr>
+            <tr class="tr"><td class="td" colspan="8" style="text-align:center; padding:32px; color: var(--text-secondary);">Carregando…</td></tr>
           }
         </tbody>
       </table>

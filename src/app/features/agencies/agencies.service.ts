@@ -73,7 +73,10 @@ export class AgenciesService {
     return this.http.delete<void>(`${this.base}/${id}`);
   }
 
-  exportExcel(): Observable<Blob> {
-    return this.http.get(`${this.base}/export/excel`, { responseType: 'blob' });
+  exportExcel(filters: { legalName?: string; status?: string } = {}): Observable<Blob> {
+    let params = new HttpParams();
+    if (filters.legalName) params = params.set('legalName', filters.legalName);
+    if (filters.status)    params = params.set('status', filters.status);
+    return this.http.get(`${this.base}/export/excel`, { params, responseType: 'blob' });
   }
 }

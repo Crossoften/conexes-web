@@ -518,6 +518,7 @@ export interface PurchaseDashboardCounters {
 export interface PurchaseDashboardDistribution {
   draft: number;
   awaitingApproval: number;
+  awaitingAdjustment?: number;   // Card #803
   quotation: number;
   quotationApproval: number;
   order: number;

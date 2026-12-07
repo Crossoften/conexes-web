@@ -119,6 +119,8 @@
             <div class="fg"><label>Pedido de compra</label>
               <app-search-select formControlName="pedido" [options]="pedidos()" placeholder="Pesquisar pelo número do pedido…" (picked)="onPedido($event)"></app-search-select></div>
             <div class="fg"><label>Cód. Compras (do pedido)</label><input class="fc" formControlName="codCompras"></div>
+            <div class="fg"><label>Termo / parceria</label>
+              <div class="sw"><select class="fc" formControlName="termo"><option value="">Nenhum</option>@for (t of termos(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }</select></div></div>
           } @else {
             <div class="fg"><label>Termo / parceria</label>
               <div class="sw"><select class="fc" formControlName="termo"><option value="">Nenhum</option>@for (t of termos(); track t.id) { <option [value]="t.id">{{ t.name }}</option> }</select></div></div>
