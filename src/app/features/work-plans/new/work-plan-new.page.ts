@@ -254,6 +254,12 @@ export class WorkPlanNewPage implements OnInit {
     return type;
   }
 
+  /** Card #803: órgão inativo some da seleção (continua aparecendo se já for o do registro). */
+  grantorOptions(): { id: number; legalName?: string; tradeName?: string; name?: string; status?: string }[] {
+    const current = String(this.headerForm.get('grantorId')?.value ?? '');
+    return this.grantors().filter(g => g.status !== 'Inactive' || String(g.id) === current);
+  }
+
   refLabel(g: WorkPlanRef): string {
     return g.legalName ?? g.tradeName ?? g.name ?? String(g.id);
   }

@@ -126,6 +126,7 @@ export class ContractTransfersService {
           legalName: (r['legalName'] as string) ?? undefined,
           tradeName: (r['tradeName'] as string) ?? undefined,
           name:      (r['name'] as string) ?? undefined,
+          status:    (r['status'] as string) ?? undefined,
         }));
       }));
   }

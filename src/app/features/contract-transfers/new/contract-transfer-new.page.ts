@@ -438,6 +438,10 @@ export class ContractTransferNewPage implements OnInit {
     const type   = this.form.get('receiptType')?.value;
     const total  = toNumber(this.form.get('valorTotal')?.value) ?? 0;
 
+    // Card #803: gerar de novo apagava, sem aviso, parcelas que já tinham data de crédito.
+    const credited = (this.payables.getRawValue() as { receivedDate?: string }[]).filter(p => p.receivedDate).length;
+    if (credited && !window.confirm(`${credited} parcela(s) já têm data de crédito. Gerar o cronograma de novo apaga essas datas. Continuar?`)) return;
+
     this.payables.clear();
 
     if (type !== 'Recorrente') {
@@ -456,6 +460,12 @@ export class ContractTransferNewPage implements OnInit {
   }
 
   private round2(n: number): number { return Math.round(n * 100) / 100; }
+
+  /** Card #803: órgão inativo some da seleção (continua aparecendo se já for o do registro). */
+  grantorOptions(): { id: number; legalName?: string; tradeName?: string; name?: string; status?: string }[] {
+    const current = String(this.form.get('concessor')?.value ?? '');
+    return this.grantors().filter(g => g.status !== 'Inactive' || String(g.id) === current);
+  }
 
   refLabel(ref: PartnershipRef): string {
     return ref.legalName ?? ref.tradeName ?? ref.name ?? String(ref.id);

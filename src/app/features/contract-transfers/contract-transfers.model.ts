@@ -10,6 +10,7 @@ export interface PartnershipRef {
   legalName?: string;
   tradeName?: string;
   name?:      string;
+  status?:    string;   // Card #803: órgão inativo não aparece para novos vínculos
 }
 
 // ── Item da listagem (GET /v1/partnerships → já vem achatado) ─────────────────

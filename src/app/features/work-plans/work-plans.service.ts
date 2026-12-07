@@ -74,6 +74,7 @@ export class WorkPlansService {
           id:        Number(r['id']),
           legalName: (r['legalName'] as string) ?? undefined,
           tradeName: (r['tradeName'] as string) ?? undefined,
+          status:    (r['status'] as string) ?? undefined,
         }));
       }));
   }

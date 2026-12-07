@@ -94,6 +94,7 @@ export interface WorkPlanRef {
   legalName?: string;
   tradeName?: string;
   name?:      string;
+  status?:    string;   // Card #803: órgão inativo não aparece para novos vínculos
 }
 
 // ── Sub-payloads (CreateWorkPlanDto) ──────────────────────────────────────────

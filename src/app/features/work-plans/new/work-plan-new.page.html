@@ -62,7 +62,7 @@
               <select class="form-control" formControlName="grantorId"
                 [class.is-invalid]="headerForm.get('grantorId')?.invalid && headerForm.get('grantorId')?.touched">
                 <option value="">Selecione</option>
-                @for (g of grantors(); track g.id) { <option [value]="g.id">{{ refLabel(g) }}</option> }
+                @for (g of grantorOptions(); track g.id) { <option [value]="g.id">{{ refLabel(g) }}</option> }
               </select>
               <svg class="select-chevron" viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
